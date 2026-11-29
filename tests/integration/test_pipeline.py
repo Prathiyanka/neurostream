@@ -107,7 +107,9 @@ def offline_probabilities(rec: Recording, pad_samples: int) -> dict[int, np.ndar
 async def check_matches_offline(
     server: IngestServer, sync_redis: SyncRedis, rec: Recording
 ) -> None:
-    with WorkerThread(make_worker()):
+    # Parity, not timing: the in-process worker shares the GIL with ingest and a 40x replay,
+    # so some jobs can age past the 2 s stale threshold. Turn the check off here.
+    with WorkerThread(make_worker(stale_after_s=0.0)):
         await replay(server, rec, "s1")
         n_emitted = len(emitted_window_ids(sync_redis))
         await wait_until(

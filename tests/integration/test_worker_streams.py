@@ -102,15 +102,15 @@ def test_predictions_are_published_then_acked(sync_redis: Redis) -> None:
 
 def test_batched_inference_equals_one_window_at_a_time(sync_redis: Redis) -> None:
     register_session(sync_redis)
-    add_jobs(sync_redis, 6)
     batched = make_worker("wb", batch_max=32)
-    batched.start()
+    batched.start()  # before adding jobs: warm-up can take > 2 s, which would make them stale
+    add_jobs(sync_redis, 6)
     batched.run_until_idle()
     a = {p.window_id: p.probabilities for p in predictions(sync_redis)}
     sync_redis.delete(keys.WINDOWS_STREAM, keys.PREDICTIONS_STREAM)
-    add_jobs(sync_redis, 6)
     single = make_worker("ws", batch_max=1)
     single.start()
+    add_jobs(sync_redis, 6)
     single.run_until_idle()
     b = {p.window_id: p.probabilities for p in predictions(sync_redis)}
     assert a.keys() == b.keys()

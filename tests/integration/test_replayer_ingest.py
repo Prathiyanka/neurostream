@@ -186,3 +186,29 @@ async def test_real_eeg_subject(ingest_server: IngestServer) -> None:
     assert jobs[0].window.data.shape == (64, SPEC.span_samples)
     ref = next(iter(extract_windows(rec.data, rec.labels, SPEC)))
     np.testing.assert_allclose(jobs[0].window.data, ref.data, atol=6e-4)
+
+
+async def test_raw_stream_expires_after_the_session_and_not_while_live(
+    ingest_server: IngestServer,
+) -> None:
+    rec = synthetic_recording(n_channels=8, seconds=5.0)
+    await stream(ingest_server, rec, "ttl1")
+    raw = keys.raw_stream("ttl1")
+    ttl = await ingest_server.redis.ttl(raw)
+    assert 0 < ttl <= Settings().raw_ttl_after_end_s  # ended: memory is reclaimed later
+
+    # The same device comes back: its trace must not vanish while it is live.
+    hello = {
+        "type": "hello",
+        "session_id": "ttl1",
+        "sfreq": rec.sfreq,
+        "ch_names": rec.ch_names,
+        "chunk_size": 16,
+    }
+    async with connect(ingest_server.ws_url) as ws:
+        await ws.send(json.dumps(hello))
+        for _ in range(100):
+            if await ingest_server.redis.ttl(raw) == -1:
+                break
+            await asyncio.sleep(0.02)
+        assert await ingest_server.redis.ttl(raw) == -1
