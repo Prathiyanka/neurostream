@@ -14,6 +14,7 @@ from redis import Redis
 from neurostream_common import keys
 from neurostream_common.logging_utils import configure_logging
 from neurostream_common.model_card import ModelCardError, load_model_card
+from neurostream_common.redis_options import redis_options
 from worker.loop import Worker
 from worker.model import InferenceModel
 from worker.settings import Settings
@@ -24,7 +25,7 @@ log = logging.getLogger("worker")
 def main() -> int:
     configure_logging()
     s = Settings.from_env()
-    redis = Redis.from_url(s.redis_url)
+    redis = Redis.from_url(s.redis_url, **redis_options(s.block_ms / 1000))
     # Join on the model the system is serving now (set by the API), if any: a worker
     # started after a hot-swap must not come up on the old model from its environment.
     active = redis.get(keys.MODEL_ACTIVE)

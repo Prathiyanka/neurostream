@@ -109,8 +109,12 @@ class Hub:
         redis: Redis,
         metrics: Callable[[], Coroutine[Any, Any, dict[str, Any]]],
         metrics_interval_s: float = 1.0,
+        pubsub_redis: Redis | None = None,
     ) -> None:
         self.r = redis
+        # The subscription waits indefinitely between messages, so it needs a client
+        # without a read timeout (dead connections are caught by TCP keepalive instead).
+        self.pubsub_redis = pubsub_redis or redis
         self.metrics = metrics
         self.metrics_interval_s = metrics_interval_s
         self.clients: set[Client] = set()
@@ -135,7 +139,7 @@ class Hub:
     async def _predictions(self) -> None:
         while True:
             try:
-                pubsub = self.r.pubsub()
+                pubsub = self.pubsub_redis.pubsub()
                 await pubsub.subscribe(keys.PREDICTIONS_CHANNEL)
                 async for msg in pubsub.listen():
                     if msg["type"] != "message":

@@ -48,6 +48,7 @@ from api.persister import Persister, jsonable
 from api.settings import Settings
 from neurostream_common import keys
 from neurostream_common.model_card import ModelCardError
+from neurostream_common.redis_options import redis_options
 
 log = logging.getLogger("api")
 
@@ -228,11 +229,19 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        redis = Redis.from_url(s.redis_url)
+        # Longest blocking read: XREAD BLOCK 1000 (persister, trace readers). Pub/sub gets
+        # its own connection from the pool and relies on keepalive (see redis_options).
+        redis = Redis.from_url(s.redis_url, **redis_options(1.0))
         engine = make_engine(s.database_url)
         replayer = ReplayerClient(s.replayer_url, replayer_transport)
         persister = Persister(redis, engine, s.consumer, s.persist_batch)
-        hub = Hub(redis, lambda: collect(redis, s.default_model), s.live_metrics_interval_s)
+        pubsub_redis = Redis.from_url(s.redis_url, **redis_options(None))
+        hub = Hub(
+            redis,
+            lambda: collect(redis, s.default_model),
+            s.live_metrics_interval_s,
+            pubsub_redis,
+        )
         app.state.redis, app.state.engine = redis, engine
         app.state.replayer, app.state.persister, app.state.hub = replayer, persister, hub
         await persister.ensure_group()
@@ -252,6 +261,7 @@ def create_app(
         await hub.stop()
         await replayer.http.aclose()
         await engine.dispose()
+        await pubsub_redis.aclose()
         await redis.aclose()
 
     app = FastAPI(title="NeuroStream API", lifespan=lifespan)

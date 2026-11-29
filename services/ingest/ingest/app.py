@@ -21,6 +21,7 @@ from ingest.settings import Settings
 from ingest.writer import DropOldestQueue, SessionWriter, StreamItem
 from neurostream_common import keys
 from neurostream_common.codec import encode_raw_packet, encode_window_job
+from neurostream_common.redis_options import redis_options
 from neurostream_common.schemas import DataPacket, SessionEnd, SessionHello, parse_device_message
 
 log = logging.getLogger("ingest")
@@ -66,6 +67,7 @@ class Ingest:
         state.connected = True
         state.counters.connections += 1
         await self.redis.sadd(keys.SESSIONS_SET, hello.session_id)  # type: ignore[misc]
+        await self.redis.persist(keys.raw_stream(hello.session_id))  # back: cancel the expiry
         await self.redis.hset(  # type: ignore[misc]
             keys.session_meta(hello.session_id),
             mapping={
@@ -118,6 +120,9 @@ class Ingest:
                 keys.session_meta(state.session_id),
                 mapping={"status": status, "updated_at": time.time()},
             )
+            await self.redis.expire(
+                keys.raw_stream(state.session_id), self.settings.raw_ttl_after_end_s
+            )
             await self.redis.hset(  # type: ignore[misc]
                 keys.ingest_metrics(state.session_id), mapping=self._metrics(state, writer.queue)
             )
@@ -147,7 +152,7 @@ def create_app(
     settings: Settings | None = None, redis_factory: Callable[[str], Redis] | None = None
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    factory = redis_factory or (lambda url: Redis.from_url(url))
+    factory = redis_factory or (lambda url: Redis.from_url(url, **redis_options(0.0)))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

@@ -17,8 +17,16 @@ class Settings:
     max_fill_s: float = 0.25  # gaps up to this long are filled; longer ones reset windowing
     queue_max_items: int = 512  # per-session write buffer (items = raw packets or windows)
     write_batch_max: int = 64  # max items per Redis pipeline round-trip
-    raw_maxlen: int = 1200  # ~2 min of raw packets per session at 10 packets/s
-    windows_maxlen: int = 5000  # bound on the shared window-job stream (load shedding)
+    # Raw packets kept per session, for live traces only: 30 s at 10 packets/s (the
+    # dashboard shows 10 s). Was 1200 (2 min): ~5 MB per session for nothing.
+    raw_maxlen: int = 300
+    # Cap on the shared window-job stream. Jobs older than the workers' stale threshold
+    # (2 s) are skipped anyway, so keeping more only costs memory and disk: 5000 jobs of
+    # ~100 KB were 576 MB of Redis memory (measured). 1000 = 10 s of work at 50 streams.
+    windows_maxlen: int = 1000
+    # A session's raw stream is deleted this long after its device disconnects or ends
+    # (cancelled if it reconnects). Without it every session ever run stayed in memory.
+    raw_ttl_after_end_s: int = 600
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -32,4 +40,5 @@ class Settings:
             write_batch_max=int(_env("INGEST_WRITE_BATCH_MAX", str(cls.write_batch_max))),
             raw_maxlen=int(_env("RAW_STREAM_MAXLEN", str(cls.raw_maxlen))),
             windows_maxlen=int(_env("WINDOWS_STREAM_MAXLEN", str(cls.windows_maxlen))),
+            raw_ttl_after_end_s=int(_env("RAW_TTL_AFTER_END_S", str(cls.raw_ttl_after_end_s))),
         )

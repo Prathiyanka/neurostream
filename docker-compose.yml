@@ -33,6 +33,7 @@ services:
       retries: 10
 
   ingest:
+    restart: unless-stopped  # a crashed process comes back
     build:
       context: .
       dockerfile: services/ingest/Dockerfile
@@ -47,6 +48,7 @@ services:
 
   # Stateless inference workers. Scale out with:  docker compose up -d --scale worker=3
   worker:
+    restart: unless-stopped  # a crashed process comes back
     build:
       context: .
       dockerfile: services/worker/Dockerfile
@@ -70,6 +72,7 @@ services:
   # stops replays over HTTP. Load tests use its command-line mode in separate containers:
   #   docker compose run --rm replayer --url ws://ingest:8001/ws/device --data-dir /data --subjects 1 2
   replayer:
+    restart: unless-stopped  # a crashed process comes back
     build:
       context: .
       dockerfile: services/replayer/Dockerfile
@@ -104,6 +107,7 @@ services:
         condition: service_healthy
 
   api:
+    restart: unless-stopped  # a crashed process comes back
     build:
       context: .
       dockerfile: services/api/Dockerfile
@@ -126,6 +130,7 @@ services:
 
   # Dashboard: static build served by nginx, which proxies /api and /ws to the API.
   dashboard:
+    restart: unless-stopped  # a crashed process comes back
     build:
       context: ./dashboard
     ports:
