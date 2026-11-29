@@ -172,3 +172,16 @@ async def test_stop_ends_the_session_early_and_cleanly() -> None:
     assert 0 < stats.sent < 50  # stopped part-way
     assert dev.messages[-1]["type"] == "end"  # ingest is told, as for a normal finish
     assert dev.data_seqs() == list(range(stats.sent))
+
+
+def test_cached_packet_encoding_matches_build_packet() -> None:
+    from replayer.streamer import PacketEncoder
+
+    rec = synthetic_recording(n_channels=64, seconds=2.0)
+    for truth in (True, False):
+        enc = PacketEncoder(rec, "s", 16, truth)
+        for seq in (0, 1, 19, 20, 41):  # 20 chunks per recording: 20 and 41 wrap around
+            for _ in range(2):  # second call comes from the cache
+                assert json.loads(enc.encode(seq, 1000.0)) == build_packet(
+                    rec, "s", seq, 16, 1000.0, truth
+                )

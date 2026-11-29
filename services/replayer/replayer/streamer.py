@@ -92,6 +92,37 @@ def build_packet(
     return msg
 
 
+class PacketEncoder:
+    """JSON text of data packets, with each chunk's samples encoded once.
+
+    Load tests showed the replayer, not the system, using the most CPU: rounding and
+    JSON-encoding 64 x 16 floats for every packet, 500 times a second, while the recording
+    repeats. The samples (and truth labels) of chunk i never change, so their JSON is cached;
+    only seq and timestamp are written per packet. The output parses to exactly what
+    ``build_packet`` builds (tested)."""
+
+    def __init__(self, rec: Recording, session_id: str, chunk: int, send_truth: bool) -> None:
+        self.rec, self.session_id, self.chunk, self.send_truth = rec, session_id, chunk, send_truth
+        self._chunks: dict[int, str] = {}
+
+    def encode(self, seq: int, start_wall: float) -> str:
+        i = seq % (self.rec.n_samples // self.chunk)
+        body = self._chunks.get(i)
+        if body is None:
+            sl = slice(i * self.chunk, (i + 1) * self.chunk)
+            body = '"samples":' + json.dumps(
+                np.round(self.rec.data[:, sl].astype(np.float64), 3).tolist()
+            )
+            if self.send_truth:
+                body += ',"truth":' + json.dumps({"labels": self.rec.labels[sl].tolist()})
+            self._chunks[i] = body
+        timestamp = start_wall + seq * self.chunk / self.rec.sfreq
+        head = json.dumps(
+            {"type": "data", "session_id": self.session_id, "seq": seq, "timestamp": timestamp}
+        )
+        return head[:-1] + "," + body + "}"
+
+
 def hello_message(rec: Recording, cfg: SessionConfig) -> str:
     return json.dumps(
         {
@@ -204,6 +235,7 @@ class SessionStreamer:
         await self._connect()
         t0, start_wall = loop.time(), time.time()
         held: str | None = None  # packet delayed by an injected reorder
+        encoder = PacketEncoder(rec, cfg.session_id, cfg.chunk_size, cfg.send_truth)
         last_disconnect_seq = -1
         seq = 0
         while seq < total and not self._stop_requested:
@@ -235,11 +267,7 @@ class SessionStreamer:
             if fate.drop:
                 stats.dropped += 1
             else:
-                msg = json.dumps(
-                    build_packet(
-                        rec, cfg.session_id, seq, cfg.chunk_size, start_wall, cfg.send_truth
-                    )
-                )
+                msg = encoder.encode(seq, start_wall)
                 if fate.reorder and held is None:
                     held = msg
                     stats.reordered += 1
