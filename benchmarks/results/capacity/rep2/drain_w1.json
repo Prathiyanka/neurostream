@@ -1,0 +1,78 @@
+{
+ "config": {
+  "workers": 1,
+  "jobs": 10000,
+  "channels": 21
+ },
+ "machine": {
+  "host": {
+   "os": "Windows-10-10.0.26300-SP0",
+   "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+   "logical_cpus": 8,
+   "ram_gb": 15.7,
+   "ci": false
+  },
+  "docker": {
+   "os": "Docker Desktop",
+   "kernel": "5.15.167.4-microsoft-standard-WSL2",
+   "server_version": "29.9.3",
+   "cpus": 8,
+   "memory_gb": 7.6
+  }
+ },
+ "predicted": 10000,
+ "throughput_per_s": 560.5838178235198,
+ "worker_ms": {
+  "p50": 37.47367858886719,
+  "p95": 68.69983673095703,
+  "p99": 81.2079906463623,
+  "max": 90.54327011108398,
+  "mean": 40.91768112182617
+ },
+ "inference_ms": {
+  "p50": 13.879750003980007,
+  "p95": 23.582286994496826,
+  "p99": 28.09579300082987,
+  "max": 39.64533800171921,
+  "mean": 15.246536641544662
+ },
+ "batch_size_mean": 31.9744,
+ "resources": {
+  "api": {
+   "cpu_pct_mean": 68.0,
+   "cpu_pct_max": 81.4,
+   "mem_mib_max": 150.5
+  },
+  "dashboard": {
+   "cpu_pct_mean": 0.0,
+   "cpu_pct_max": 0.0,
+   "mem_mib_max": 6.8
+  },
+  "ingest": {
+   "cpu_pct_mean": 3.2,
+   "cpu_pct_max": 27.4,
+   "mem_mib_max": 57.6
+  },
+  "postgres": {
+   "cpu_pct_mean": 6.3,
+   "cpu_pct_max": 14.1,
+   "mem_mib_max": 343.6
+  },
+  "redis": {
+   "cpu_pct_mean": 36.6,
+   "cpu_pct_max": 107.5,
+   "mem_mib_max": 795.8
+  },
+  "replayer": {
+   "cpu_pct_mean": 6.2,
+   "cpu_pct_max": 33.8,
+   "mem_mib_max": 59.2
+  },
+  "worker": {
+   "cpu_pct_mean": 103.6,
+   "cpu_pct_max": 152.5,
+   "mem_mib_max": 160.9
+  }
+ },
+ "aof_rewrites_during_drain": 0
+}
