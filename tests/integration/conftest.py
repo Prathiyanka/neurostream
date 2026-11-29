@@ -154,3 +154,37 @@ def stream_accounting(r: SyncRedis) -> dict[str, int]:
 def assert_conserved(acc: dict[str, int]) -> None:
     accounted = sum(v for k, v in acc.items() if k != "entries_added")
     assert acc["entries_added"] == accounted, acc
+
+
+# ---- debugging aid: NS_HANG_DUMP_S=<seconds> prints every asyncio task's stack if the test
+# session is still running after that long (pytest-timeout cannot show coroutine stacks).
+if os.environ.get("NS_HANG_DUMP_S"):
+    import sys as _sys
+
+    def _dump_tasks_later(loop: asyncio.AbstractEventLoop) -> None:
+        def dump() -> None:
+            for t in asyncio.all_tasks(loop):
+                print("----", t.get_name(), file=_sys.stderr)
+                c = t.get_coro()  # follow the await chain down to where it is suspended
+                while c is not None:
+                    f = getattr(c, "cr_frame", None) or getattr(c, "ag_frame", None)
+                    if f is not None:
+                        print(
+                            f"   {f.f_code.co_filename}:{f.f_lineno} {f.f_code.co_name}",
+                            file=_sys.stderr,
+                        )
+                    c = getattr(c, "cr_await", None) or getattr(c, "ag_await", None)
+            _sys.stderr.flush()
+
+        def wait() -> None:
+            import time as _time
+
+            _time.sleep(float(os.environ["NS_HANG_DUMP_S"]))
+            loop.call_soon_threadsafe(dump)
+
+        threading.Thread(target=wait, daemon=True).start()
+
+    @pytest.fixture(autouse=True)
+    async def _hang_dump() -> AsyncIterator[None]:
+        _dump_tasks_later(asyncio.get_running_loop())
+        yield
