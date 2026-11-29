@@ -47,8 +47,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 async def run(args: argparse.Namespace) -> int:
     if args.synthetic:
+        # Long enough for --max-seconds (load tests), at least 60 s.
+        seconds = max(60.0, args.max_seconds or 0.0)
         recs = [
-            synthetic_recording(n_channels=64, seconds=60, seed=i) for i in range(args.synthetic)
+            synthetic_recording(n_channels=64, seconds=seconds, seed=i)
+            for i in range(args.synthetic)
         ]
     else:
         recs = [load_subject(s, args.data_dir, args.runs) for s in args.subjects]
