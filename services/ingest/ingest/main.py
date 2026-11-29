@@ -18,6 +18,7 @@ def main() -> None:
         port=int(os.environ.get("INGEST_PORT", "8001")),
         log_config=None,
         ws_max_size=4 * 1024 * 1024,
+        ws_per_message_deflate=False,  # CPU over bandwidth: see replayer.streamer
     )
 
 

@@ -68,7 +68,14 @@ async def ingest_server(
     port = free_port()
     app = create_app(ingest_settings)
     server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", ws_max_size=4 << 20)
+        uvicorn.Config(
+            app,
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            ws_max_size=4 << 20,
+            ws_per_message_deflate=False,
+        )
     )
     task = asyncio.create_task(server.serve())
     for _ in range(500):

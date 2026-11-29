@@ -42,7 +42,11 @@ Connector = Callable[[str], Awaitable[Connection]]
 
 
 async def default_connector(url: str) -> Connection:
-    return await ws_connect(url, max_size=4 * 1024 * 1024, open_timeout=5)
+    # No per-message deflate: measured ~760 us of CPU per packet (compress + decompress),
+    # which made both the load generator and ingest CPU-bound in load tests. EEG JSON does
+    # compress well, so this trades bandwidth for CPU: right on a LAN, worth revisiting for
+    # a remote device on a slow link.
+    return await ws_connect(url, max_size=4 * 1024 * 1024, open_timeout=5, compression=None)
 
 
 @dataclass(frozen=True)

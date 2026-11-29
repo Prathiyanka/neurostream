@@ -217,3 +217,17 @@ async def test_raw_stream_expires_after_the_session_and_not_while_live(
                 break
             await asyncio.sleep(0.02)
         assert await ingest_server.redis.ttl(raw) == -1
+
+
+async def test_ingest_does_not_negotiate_websocket_compression(
+    ingest_server: IngestServer,
+) -> None:
+    # A default client offers permessage-deflate; ingest must decline it (CPU cost, see
+    # replayer.streamer.default_connector), and our replayer must not offer it.
+    from replayer.streamer import default_connector
+
+    async with connect(ingest_server.ws_url) as offered:
+        assert offered.protocol.extensions == []
+    ours = await default_connector(ingest_server.ws_url)
+    assert ours.protocol.extensions == []
+    await ours.close()
