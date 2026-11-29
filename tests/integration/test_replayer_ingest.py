@@ -13,6 +13,7 @@ from websockets.asyncio.client import connect
 
 from ingest.settings import Settings
 from neurostream_common import keys
+from neurostream_common.channels import MOTOR_CHANNELS
 from neurostream_common.codec import decode_raw_packet, decode_window_job
 from neurostream_common.windowing import WindowSpec, extract_windows
 from replayer.faults import FaultConfig
@@ -183,9 +184,13 @@ async def test_real_eeg_subject(ingest_server: IngestServer) -> None:
     await stream(ingest_server, rec, "real1", max_seconds=10.0, speed=40.0)
     jobs = await windows_for(ingest_server, "real1")
     assert len(jobs) == n_windows(10.0)
-    assert jobs[0].window.data.shape == (64, SPEC.span_samples)
+    # Jobs carry only the payload channels (the 21 motor channels), named, in that order,
+    # with exactly the values of those rows of the offline window.
+    assert jobs[0].ch_names == MOTOR_CHANNELS
+    assert jobs[0].window.data.shape == (len(MOTOR_CHANNELS), SPEC.span_samples)
     ref = next(iter(extract_windows(rec.data, rec.labels, SPEC)))
-    np.testing.assert_allclose(jobs[0].window.data, ref.data, atol=6e-4)
+    rows = [rec.ch_names.index(c) for c in MOTOR_CHANNELS]
+    np.testing.assert_allclose(jobs[0].window.data, ref.data[rows], atol=6e-4)
 
 
 async def test_raw_stream_expires_after_the_session_and_not_while_live(

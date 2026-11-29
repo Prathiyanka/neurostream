@@ -245,7 +245,8 @@ class Worker:
                     stale_ids.append(entry[0])
                     oldest_s = max(oldest_s, age_s)
                     continue
-                prepared = self.model.prepare(job, self._session_channels(job.session_id))
+                names = job.ch_names or self._session_channels(job.session_id)
+                prepared = self.model.prepare(job, names)
             except (JobError, KeyError, ValueError) as exc:
                 # Deterministic: retrying cannot help, so set it aside now.
                 self._dead_letter(entry, f"{type(exc).__name__}: {exc}", deliveries)

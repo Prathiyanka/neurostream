@@ -322,3 +322,12 @@ async def test_live_websocket_streams_predictions_traces_and_metrics(
     assert seen["prediction"]["session_id"] == sid
     assert "stale" in seen["metrics"]["jobs"]
     assert seen["metrics"]["ingest"]["sessions_connected"] >= 1  # the session was streaming
+
+
+async def test_hot_swap_refuses_a_model_needing_channels_ingest_does_not_send(
+    api: Api,  # noqa: F811
+) -> None:
+    # Ingest (default settings) sends the 21 motor channels; the 64-channel model needs more.
+    r = await api.client.put("/models/active", json={"model": "eegnet-all-1.0.0"})
+    assert r.status_code == 409 and "PAYLOAD_CHANNELS=all" in r.json()["detail"]
+    assert (await api.client.get("/models")).json()["active"] == SERVED_MODEL

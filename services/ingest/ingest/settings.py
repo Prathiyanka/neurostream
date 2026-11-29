@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from neurostream_common.channels import MOTOR_CHANNELS
+
 
 def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
@@ -27,6 +29,19 @@ class Settings:
     # A session's raw stream is deleted this long after its device disconnects or ends
     # (cancelled if it reconnects). Without it every session ever run stayed in memory.
     raw_ttl_after_end_s: int = 600
+    # Channels window jobs carry: "motor" (the 21 the served model uses; default), "all",
+    # or a comma-separated list. Measured at 50 streams: 64-channel jobs (102 KB each) made
+    # Redis the bottleneck; see docs/BENCHMARKS.md. A model can only be served if its
+    # channels are a subset of these (the API refuses the hot-swap otherwise).
+    payload_channels: str = "motor"
+
+    def payload(self) -> tuple[str, ...] | None:
+        """The payload channel names, or None for "all channels of each session"."""
+        if self.payload_channels == "all":
+            return None
+        if self.payload_channels == "motor":
+            return MOTOR_CHANNELS
+        return tuple(c.strip() for c in self.payload_channels.split(",") if c.strip())
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -41,4 +56,5 @@ class Settings:
             raw_maxlen=int(_env("RAW_STREAM_MAXLEN", str(cls.raw_maxlen))),
             windows_maxlen=int(_env("WINDOWS_STREAM_MAXLEN", str(cls.windows_maxlen))),
             raw_ttl_after_end_s=int(_env("RAW_TTL_AFTER_END_S", str(cls.raw_ttl_after_end_s))),
+            payload_channels=_env("PAYLOAD_CHANNELS", cls.payload_channels),
         )

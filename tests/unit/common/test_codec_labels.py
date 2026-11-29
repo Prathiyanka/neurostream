@@ -90,3 +90,17 @@ def test_prediction_round_trips_through_stream_fields_and_json() -> None:
     raw = {k.encode(): str(v).encode() for k, v in encode_prediction(p).items()}
     assert decode_prediction(raw) == p
     assert json.loads(p.to_json())["probabilities"] == [0.1, 0.2, 0.7]
+
+
+def test_window_job_carries_its_channel_names() -> None:
+    import numpy as np
+
+    from neurostream_common.codec import WindowJob, decode_window_job, encode_window_job
+    from neurostream_common.windowing import Window
+
+    w = Window(0, np.zeros((2, 4), np.float32), np.zeros(4, np.int8), pad_samples=1)
+    for names in (("C3", "C4"), None):
+        job = WindowJob("s", w, 160.0, 1.0, 2.0, ch_names=names)
+        raw = {k.encode(): (v if isinstance(v, bytes) else str(v).encode())
+               for k, v in encode_window_job(job).items()}  # fmt: skip
+        assert decode_window_job(raw).ch_names == names

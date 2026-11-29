@@ -41,6 +41,11 @@ def list_models(model_dir: Path) -> list[dict[str, Any]]:
     return [m for m in out if m is not None]
 
 
+def model_channels(model_dir: Path, model_id: str) -> list[str]:
+    card = load_model_card(model_dir / model_id, verify=False)
+    return list(card.raw["input"]["channels"])
+
+
 def verify_model(model_dir: Path, model_id: str) -> None:
     """Raise ``ModelCardError`` unless ``model_id`` exists and its hash matches."""
     if "/" in model_id or "\\" in model_id or model_id.startswith("."):

@@ -28,6 +28,10 @@ class WindowJob:
     sfreq: float
     ingest_ts: float  # wall time the packet holding the window's last sample reached ingest
     emitted_ts: float  # wall time ingest produced the job
+    # Names of the rows of `window.data`. Ingest sends only the channels models need (see
+    # ingest settings: payload channels), so a job's layout can differ from the session's.
+    # None = the session's full layout (jobs from before this field existed).
+    ch_names: tuple[str, ...] | None = None
 
     @property
     def window_id(self) -> str:
@@ -56,6 +60,10 @@ class _Fields:
     def number(self, key: str) -> float:
         return float(self.raw(key))
 
+    def optional_names(self, key: str) -> tuple[str, ...] | None:
+        text = self.text(key) if key in self._f else ""
+        return tuple(text.split(",")) if text else None
+
 
 def encode_window_job(job: WindowJob) -> Fields:
     w = job.window
@@ -73,6 +81,7 @@ def encode_window_job(job: WindowJob) -> Fields:
         "filled_samples": w.filled_samples,
         "ingest_ts": job.ingest_ts,
         "emitted_ts": job.emitted_ts,
+        "ch_names": ",".join(job.ch_names) if job.ch_names else "",
     }
 
 
@@ -94,6 +103,7 @@ def decode_window_job(fields: RawFields) -> WindowJob:
         sfreq=f.number("sfreq"),
         ingest_ts=f.number("ingest_ts"),
         emitted_ts=f.number("emitted_ts"),
+        ch_names=f.optional_names("ch_names"),
     )
 
 

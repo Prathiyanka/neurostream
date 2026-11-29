@@ -39,6 +39,8 @@ services:
       dockerfile: services/ingest/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379/0
+      # Channels window jobs carry: motor (21, default) or all. See docs/BENCHMARKS.md.
+      PAYLOAD_CHANNELS: ${PAYLOAD_CHANNELS:-motor}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
       - "${INGEST_PORT:-8001}:8001"

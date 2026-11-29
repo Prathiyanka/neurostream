@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as dt
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -43,7 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from api.db import make_engine, metrics_snapshots, model_events, predictions, sessions
 from api.live import Hub
 from api.metrics import active_model, collect
-from api.models_registry import list_models, verify_model
+from api.models_registry import list_models, model_channels, verify_model
 from api.persister import Persister, jsonable
 from api.settings import Settings
 from api.tasks import cancel_requested, stop_tasks
@@ -396,6 +397,17 @@ def create_app(
             code = 404 if "not found" in str(exc) else 422
             raise HTTPException(code, str(exc)) from exc
         redis: Redis = st("redis")
+        raw = await redis.get(keys.INGEST_PAYLOAD_CHANNELS)
+        payload = json.loads(raw) if raw else "all"
+        if payload != "all":
+            needed = model_channels(model_dir, body.model)
+            missing = [c for c in needed if c not in payload]
+            if missing:
+                raise HTTPException(
+                    409,
+                    f"{body.model} needs channels ingest does not send ({', '.join(missing[:5])}"
+                    f"{'...' if len(missing) > 5 else ''}): set PAYLOAD_CHANNELS=all on ingest",
+                )
         previous = await active_model(redis, s.default_model)
         await redis.set(keys.MODEL_ACTIVE, body.model)
         async with st("engine").begin() as conn:

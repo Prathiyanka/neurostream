@@ -9,6 +9,7 @@ PREDICTIONS_CHANNEL = "ns:predictions:live"  # pub/sub fan-out for live views (l
 WORKER_METRICS = "ns:metrics:workers"  # counters summed over all workers
 PERSISTER_METRICS = "ns:metrics:persister"  # API persister counters
 WORKERS_SET = "ns:workers"
+INGEST_PAYLOAD_CHANNELS = "ns:ingest:payload_channels"  # JSON list ingest sends in jobs
 MODEL_ACTIVE = "ns:model:active"  # model id (<name>-<version>) workers should serve
 
 

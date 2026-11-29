@@ -112,3 +112,24 @@ async def test_queue_get_waits_for_items(n: int) -> None:
     for i in range(n):
         q.put(item(i))
     assert len(await asyncio.wait_for(task, 1.0)) == n
+
+
+def test_payload_selection_sends_only_the_model_channels_when_all_are_present() -> None:
+    from ingest.session import payload_selection
+    from neurostream_common.channels import EEGMMIDB_CHANNELS, MOTOR_CHANNELS
+
+    idx, names = payload_selection(EEGMMIDB_CHANNELS, MOTOR_CHANNELS)
+    assert names == MOTOR_CHANNELS
+    assert [EEGMMIDB_CHANNELS[i] for i in idx] == list(MOTOR_CHANNELS)  # type: ignore[union-attr]
+    # Another layout (missing some payload channels): send everything, don't guess.
+    assert payload_selection(["C3", "Cz", "X1"], MOTOR_CHANNELS) == (None, ("C3", "Cz", "X1"))
+    assert payload_selection(["A", "B"], None) == (None, ("A", "B"))
+
+
+def test_settings_payload_channels() -> None:
+    from ingest.settings import Settings
+    from neurostream_common.channels import MOTOR_CHANNELS
+
+    assert Settings().payload() == MOTOR_CHANNELS
+    assert Settings(payload_channels="all").payload() is None
+    assert Settings(payload_channels="C3, Cz ,C4").payload() == ("C3", "Cz", "C4")

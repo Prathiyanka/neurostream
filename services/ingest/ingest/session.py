@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
@@ -31,16 +32,40 @@ class ProcessResult:
     jobs: list[WindowJob] = field(default_factory=list)
 
 
+def payload_selection(
+    ch_names: Sequence[str], payload: Sequence[str] | None
+) -> tuple[list[int] | None, tuple[str, ...]]:
+    """Which channels go into window jobs: (row indices or None for all, their names).
+
+    Only if the session has *every* payload channel; otherwise (e.g. a device with another
+    layout) all its channels are sent unchanged, and a model that cannot use them says so
+    by dead-lettering the job, instead of the system silently sending a partial set."""
+    if payload is None:
+        return None, tuple(ch_names)
+    index = {name: i for i, name in enumerate(ch_names)}
+    if not all(ch in index for ch in payload):
+        return None, tuple(ch_names)
+    return [index[ch] for ch in payload], tuple(payload)
+
+
 class SessionState:
     def __init__(
-        self, hello: SessionHello, window_s: float, step_s: float, pad_s: float, max_fill_s: float
+        self,
+        hello: SessionHello,
+        window_s: float,
+        step_s: float,
+        pad_s: float,
+        max_fill_s: float,
+        payload_channels: Sequence[str] | None = None,
     ) -> None:
         self.hello = hello
         self.spec = WindowSpec(sfreq=hello.sfreq, window_s=window_s, step_s=step_s, pad_s=pad_s)
         self.tracker = SequenceTracker()
+        # Window only the channels jobs will carry: less data per job *and* less work here.
+        self.payload_idx, self.payload_names = payload_selection(hello.ch_names, payload_channels)
         self.windower = StreamingWindower(
             self.spec,
-            n_channels=len(hello.ch_names),
+            n_channels=len(self.payload_names),
             max_fill_samples=round(max_fill_s * hello.sfreq),
         )
         self.counters = IngestCounters()
@@ -86,9 +111,17 @@ class SessionState:
             data=data,
             labels=labels,
         )
-        windows = self.windower.push(start_sample, data, labels)
+        payload = data if self.payload_idx is None else data[self.payload_idx]
+        windows = self.windower.push(start_sample, payload, labels)
         jobs = [
-            WindowJob(self.session_id, w, self.hello.sfreq, ingest_ts=ingest_ts, emitted_ts=now)
+            WindowJob(
+                self.session_id,
+                w,
+                self.hello.sfreq,
+                ingest_ts=ingest_ts,
+                emitted_ts=now,
+                ch_names=self.payload_names,
+            )
             for w in windows
         ]
         self.counters.windows_emitted += len(jobs)

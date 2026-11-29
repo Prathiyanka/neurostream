@@ -52,7 +52,7 @@ class Ingest:
                 )
         else:
             s = self.settings
-            state = SessionState(hello, s.window_s, s.step_s, s.pad_s, s.max_fill_s)
+            state = SessionState(hello, s.window_s, s.step_s, s.pad_s, s.max_fill_s, s.payload())
             self.sessions[hello.session_id] = state
             queue = DropOldestQueue(s.queue_max_items)
             writer = SessionWriter(
@@ -158,6 +158,14 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         redis = factory(settings.redis_url)
         app.state.ingest = Ingest(settings, redis)
+        # Tell the API which channels jobs carry, so it can refuse a model that needs others.
+        payload = settings.payload()
+        try:
+            await redis.set(
+                keys.INGEST_PAYLOAD_CHANNELS, json.dumps(list(payload) if payload else "all")
+            )
+        except RedisError as exc:
+            log.warning("could not publish payload channels: %s", exc)
         log.info("ingest started", extra={"redis_url": settings.redis_url})
         try:
             yield
