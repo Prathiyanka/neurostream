@@ -34,7 +34,7 @@ from api.db import predictions, sessions
 from neurostream_common import keys
 from neurostream_common.codec import Prediction, decode_prediction
 from neurostream_common.keys import PERSISTER_METRICS
-from neurostream_common.redis_scripts import READ_SCRIPT
+from neurostream_common.redis_scripts import skipped_and_last_id
 
 log = logging.getLogger("api.persister")
 
@@ -75,7 +75,6 @@ class Persister:
         self.engine = engine
         self.consumer = consumer
         self.batch = batch
-        self._read = redis.register_script(READ_SCRIPT)
         self._known_sessions: set[str] = set()
         self.recent_latencies: deque[float] = deque(maxlen=20_000)  # since last snapshot
         self.persisted_total = 0
@@ -104,16 +103,17 @@ class Persister:
         return [(i.decode(), f) for i, f in res[0][1] if f]
 
     async def _read_new(self) -> tuple[list[tuple[str, dict[bytes, bytes]]], str]:
-        res, _skipped, last_id = await self._read(
-            keys=[keys.PREDICTIONS_STREAM, PERSISTER_METRICS],
-            args=[GROUP, self.consumer, self.batch],
-        )
-        entries = []
-        if res:
-            for entry_id, flat in res[0][1]:
-                fields = {flat[i]: flat[i + 1] for i in range(0, len(flat), 2)}
-                entries.append((entry_id.decode(), fields))
-        return entries, last_id.decode() if isinstance(last_id, bytes) else str(last_id)
+        tx = self.r.pipeline(transaction=True)  # atomic: see neurostream_common.redis_scripts
+        tx.xinfo_groups(keys.PREDICTIONS_STREAM)
+        tx.xreadgroup(GROUP, self.consumer, {keys.PREDICTIONS_STREAM: ">"}, count=self.batch)
+        tx.xinfo_groups(keys.PREDICTIONS_STREAM)
+        before, res, after = await tx.execute()
+        entries = [(i.decode(), f) for i, f in res[0][1]] if res else []
+        skipped, last_id = skipped_and_last_id(before, after, GROUP, len(entries))
+        if skipped:  # predictions trimmed before we could store them (persister far behind)
+            await self.r.hincrby(PERSISTER_METRICS, "lost_trimmed_undelivered", skipped)  # type: ignore[misc]
+            log.error("predictions trimmed before being persisted", extra={"lost": skipped})
+        return entries, last_id
 
     async def _ensure_sessions(self, conn: Any, session_ids: set[str]) -> None:
         """Sessions not started through the API (CLI replayer, load tests) get a row the

@@ -8,10 +8,11 @@ or not a worker has acknowledged them, so under overload jobs can disappear two 
 * **never delivered** (trimmed while waiting in the stream). The consumer group's
   ``entries-read`` is a *logical position* in everything ever added (verified on Redis
   7.4): when a read jumps over trimmed entries it advances by more than the number
-  delivered. ``READ_SCRIPT`` reads the position, reads the jobs and reads the position
-  again in one atomic script, so ``skipped = after - before - delivered`` is exact even
-  with many workers reading at once. Doing it as separate commands would let another
-  worker's read land in between and make the counter wrong.
+  delivered. ``read`` reads the position, reads the jobs and reads the position again in
+  one MULTI/EXEC transaction, so ``skipped = after - before - delivered`` is exact even
+  with many workers reading at once (see ``neurostream_common.redis_scripts`` for why a
+  transaction and not a Lua script). Separate commands would let another worker's read
+  land in between and make the count wrong.
 * **delivered but unacknowledged** (trimmed while pending). The worker holding it still
   has the data, so this only loses the job if that worker dies. ``XAUTOCLAIM`` then
   reports the entry as deleted, and it is counted.
@@ -38,7 +39,7 @@ from redis.exceptions import ResponseError
 
 from neurostream_common import keys
 from neurostream_common.codec import Fields
-from neurostream_common.redis_scripts import READ_SCRIPT
+from neurostream_common.redis_scripts import skipped_and_last_id
 
 Entry = tuple[str, dict[bytes, bytes]]  # (stream id, fields)
 
@@ -61,10 +62,6 @@ class ReadResult:
     last_delivered_id: str
 
 
-def _fields(flat: Sequence[bytes]) -> dict[bytes, bytes]:
-    return {flat[i]: flat[i + 1] for i in range(0, len(flat), 2)}
-
-
 def _text(v: bytes | str) -> str:
     return v.decode() if isinstance(v, bytes) else v
 
@@ -83,7 +80,6 @@ class JobStreams:
         self.stream = stream
         self.group = group
         self.metrics_key = metrics_key
-        self._read = redis.register_script(READ_SCRIPT)
         self._ack = redis.register_script(ACK_SCRIPT)
         self._claim_cursor = "0-0"
 
@@ -98,17 +94,27 @@ class JobStreams:
 
     def read(self, count: int) -> ReadResult:
         """Take up to ``count`` jobs that are available *now*. Never waits to fill a batch."""
+        tx = self.r.pipeline(transaction=True)  # atomic: see neurostream_common.redis_scripts
+        tx.xinfo_groups(self.stream)
+        tx.xreadgroup(self.group, self.consumer, {self.stream: ">"}, count=count)
+        tx.xinfo_groups(self.stream)
         try:
-            res, skipped, last_id = self._read(
-                keys=[self.stream, self.metrics_key], args=[self.group, self.consumer, count]
-            )
-        except ResponseError as exc:
-            if "NOGROUP" not in str(exc) and "no such key" not in str(exc):
+            before, res, after = tx.execute()  # type: ignore[no-untyped-call]
+            entries = [(_text(i), dict(f)) for i, f in res[0][1]] if res else []
+            skipped, last_id = skipped_and_last_id(before, after, self.group, len(entries))
+        except (ResponseError, LookupError) as exc:
+            if not any(s in str(exc) for s in ("NOGROUP", "no such key")):
                 raise
             self.ensure_group()  # stream or group was deleted (e.g. Redis flushed)
             return ReadResult([], 0, "0-0")
-        entries = [(_text(i), _fields(f)) for i, f in res[0][1]] if res else []
-        return ReadResult(entries, int(skipped), _text(last_id))
+        if skipped or entries:
+            pipe = self.r.pipeline(transaction=False)
+            if skipped:
+                pipe.hincrby(self.metrics_key, "lost_trimmed_undelivered", skipped)
+            if entries:
+                pipe.hincrby(self.metrics_key, "delivered", len(entries))
+            pipe.execute()  # type: ignore[no-untyped-call]
+        return ReadResult(entries, skipped, last_id)
 
     def wait(self, after_id: str, block_ms: int) -> None:
         """Sleep until an entry newer than ``after_id`` exists (or ``block_ms`` passes).

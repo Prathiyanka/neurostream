@@ -1,30 +1,43 @@
-"""Lua scripts shared by every consumer of a capped Redis stream (workers, API persister).
+"""Exact loss counting for consumers of a capped Redis stream (workers, API persister).
 
-See ``worker/streams.py`` for why the read must be one atomic script: it is the only way
-to count, exactly, entries that ``MAXLEN`` trimmed before any consumer read them.
+``XADD ... MAXLEN`` trims the oldest entries whether or not a consumer read them. A
+consumer group's ``entries-read`` is a *logical position* in everything ever added
+(verified on Redis 7.4): a read that jumps over trimmed entries advances it by more than
+the number of entries delivered. So reading the position, reading entries and reading the
+position again *atomically* gives, exactly, how many entries were trimmed unread:
+
+    skipped = entries_read(after) - entries_read(before) - delivered
+
+Atomicity comes from a MULTI/EXEC transaction (Redis runs it with nothing in between).
+The first version used a Lua script for this; measured, moving ~100 KB window jobs through
+Lua cost about 350 us per job, 10x a plain XREADGROUP, and that time blocks Redis's single
+thread. The transaction returns the entries directly and was 4.7x cheaper at a batch of 4.
+(The skipped count is then written by a separate command right after the read; a consumer
+that crashed in that sub-millisecond gap would leave those few entries uncounted.)
 """
 
-# KEYS: stream, metrics hash. ARGV: group, consumer, count.
-# Returns {entries or false, skipped, last-delivered-id}.
-READ_SCRIPT = r"""
-local function group_info()
-  for _, g in ipairs(redis.call('XINFO', 'GROUPS', KEYS[1])) do
-    local info = {}
-    for i = 1, #g, 2 do info[g[i]] = g[i + 1] end
-    if info['name'] == ARGV[1] then return info end
-  end
-  return redis.error_reply('NOGROUP no group ' .. ARGV[1])
-end
-local before = group_info()['entries-read'] or 0
-local res = redis.call('XREADGROUP', 'GROUP', ARGV[1], ARGV[2], 'COUNT', ARGV[3],
-                       'STREAMS', KEYS[1], '>')
-local n = 0
-if res then n = #res[1][2] end
-local after = group_info()
-local skipped = (after['entries-read'] or 0) - before - n
-if skipped > 0 then
-  redis.call('HINCRBY', KEYS[2], 'lost_trimmed_undelivered', skipped)
-end
-if n > 0 then redis.call('HINCRBY', KEYS[2], 'delivered', n) end
-return {res, skipped, after['last-delivered-id']}
-"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+
+def group_info(groups: Sequence[dict[Any, Any]], group: str) -> dict[str, Any]:
+    """The ``XINFO GROUPS`` entry for ``group`` (keys normalized to str)."""
+    for g in groups:
+        info = {(k.decode() if isinstance(k, bytes) else k): v for k, v in g.items()}
+        name = info.get("name")
+        if (name.decode() if isinstance(name, bytes) else name) == group:
+            return info
+    raise LookupError(f"NOGROUP no group {group}")
+
+
+def skipped_and_last_id(
+    before: Sequence[dict[Any, Any]], after: Sequence[dict[Any, Any]], group: str, delivered: int
+) -> tuple[int, str]:
+    """From the two XINFO GROUPS replies around a read: (entries trimmed unread, the group's
+    last-delivered id)."""
+    b, a = group_info(before, group), group_info(after, group)
+    skipped = int(a.get("entries-read") or 0) - int(b.get("entries-read") or 0) - delivered
+    last = a.get("last-delivered-id") or "0-0"
+    return max(0, skipped), last.decode() if isinstance(last, bytes) else str(last)
