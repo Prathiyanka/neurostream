@@ -34,6 +34,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from api.tasks import cancel_requested, stop_tasks
 from neurostream_common import keys
 from neurostream_common.codec import decode_raw_packet
 
@@ -76,7 +77,7 @@ class TraceReader:
         raw = await self.r.hget(keys.session_meta(self.session_id), "ch_names")  # type: ignore[misc]
         self.ch_names = json.loads(raw) if raw else []
         last = "$"
-        while True:
+        while not cancel_requested():  # see api.tasks
             try:
                 res = await self.r.xread({keys.raw_stream(self.session_id): last}, block=1000)
             except RedisError as exc:
@@ -128,16 +129,12 @@ class Hub:
         ]
 
     async def stop(self) -> None:
-        for t in self._tasks + [r.task for r in self.readers.values() if r.task]:
-            t.cancel()
-        for t in self._tasks + [r.task for r in self.readers.values() if r.task]:
-            with contextlib.suppress(asyncio.CancelledError):
-                await t
+        await stop_tasks(self._tasks + [r.task for r in self.readers.values() if r.task])
 
     # ---- fan-out ---------------------------------------------------------------------
 
     async def _predictions(self) -> None:
-        while True:
+        while not cancel_requested():  # see api.tasks
             try:
                 pubsub = self.pubsub_redis.pubsub()
                 await pubsub.subscribe(keys.PREDICTIONS_CHANNEL)
@@ -155,7 +152,7 @@ class Hub:
                 await asyncio.sleep(1)
 
     async def _metrics(self) -> None:
-        while True:
+        while not cancel_requested():  # see api.tasks
             await asyncio.sleep(self.metrics_interval_s)
             if not self.clients:
                 continue
@@ -212,7 +209,7 @@ class Hub:
         self._watch(client.session)
         sender = asyncio.create_task(self._send_loop(client))
         try:
-            while True:
+            while not cancel_requested():  # see api.tasks
                 msg = json.loads(await ws.receive_text())
                 if msg.get("type") == "subscribe":
                     client.session = msg.get("session") or None
@@ -228,7 +225,7 @@ class Hub:
 
     async def _send_loop(self, client: Client) -> None:
         with contextlib.suppress(WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
-            while True:
+            while not cancel_requested():  # see api.tasks
                 await client.wake.wait()
                 client.wake.clear()
                 while client.queue:

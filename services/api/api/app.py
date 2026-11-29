@@ -46,6 +46,7 @@ from api.metrics import active_model, collect
 from api.models_registry import list_models, verify_model
 from api.persister import Persister, jsonable
 from api.settings import Settings
+from api.tasks import cancel_requested, stop_tasks
 from neurostream_common import keys
 from neurostream_common.model_card import ModelCardError
 from neurostream_common.redis_options import redis_options
@@ -158,7 +159,7 @@ async def snapshot_loop(
 ) -> None:
     """Every few seconds: store a metrics snapshot, and mark sessions ingest has ended."""
     last_persisted, last_t = persister.persisted_total, time.monotonic()
-    while True:
+    while not cancel_requested():  # see api.tasks: a cancellation can be swallowed
         await asyncio.sleep(s.snapshot_interval_s)
         try:
             m = await collect(redis, s.default_model)
@@ -253,11 +254,7 @@ def create_app(
                 asyncio.create_task(snapshot_loop(s, redis, engine, persister)),
             ]
         yield
-        for t in tasks:
-            t.cancel()
-        for t in tasks:
-            with contextlib.suppress(asyncio.CancelledError):
-                await t
+        await stop_tasks(tasks)  # bounded: a task that ignores cancellation cannot hang this
         await hub.stop()
         await replayer.http.aclose()
         await engine.dispose()

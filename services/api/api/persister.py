@@ -31,6 +31,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from api.db import predictions, sessions
+from api.tasks import cancel_requested
 from neurostream_common import keys
 from neurostream_common.codec import Prediction, decode_prediction
 from neurostream_common.keys import PERSISTER_METRICS
@@ -177,7 +178,7 @@ class Persister:
     async def run(self) -> None:
         await self.ensure_group()
         backoff = 0.2
-        while True:
+        while not cancel_requested():  # see api.tasks
             try:
                 await self.step()
                 backoff = 0.2
