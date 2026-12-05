@@ -71,6 +71,17 @@ class QueueSampler:
             self._stop.wait(0.25)
 
 
+def parse_replayer_summary(out: str) -> list[dict[str, Any]]:
+    """The per-session stats the replayer prints when it finishes: the JSON array at the
+    end of its output (log lines before it can contain brackets too)."""
+    start = out.rfind("\n[")
+    start = 0 if start < 0 and out.lstrip().startswith("[") else start
+    if start < 0:
+        return []
+    data: list[dict[str, Any]] = json.loads(out[start:])
+    return data
+
+
 STREAMS_PER_GENERATOR = 10  # one replayer process cannot encode 50 streams in real time
 
 
@@ -94,8 +105,7 @@ def generate_load(args: argparse.Namespace) -> dict[str, int]:
     totals: dict[str, int] = {}
     for proc in procs:
         out, _ = proc.communicate()
-        start = out.find("[")
-        for session in json.loads(out[start:]) if start >= 0 else []:
+        for session in parse_replayer_summary(out):
             for k, v in session.items():
                 if isinstance(v, int):
                     totals[k] = totals.get(k, 0) + v

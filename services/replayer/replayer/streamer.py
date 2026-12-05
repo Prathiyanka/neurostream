@@ -68,6 +68,11 @@ class StreamStats:
     packets_total: int = 0  # packets the recording was cut into (seq 0..total-1)
     sent: int = 0  # unique packets put on the wire
     dropped: int = 0  # dropped by fault injection
+    # Drops after the last in-order packet: no later packet reveals them, so ingest cannot
+    # detect them as a gap. Lets fault tests check ingest's counters exactly.
+    dropped_after_last_sent: int = 0
+    # A reordered packet still held at the end is sent last, so it arrives in order.
+    reordered_sent_last: int = 0
     duplicated: int = 0
     reordered: int = 0
     disconnects: int = 0  # injected disconnects
@@ -270,6 +275,7 @@ class SessionStreamer:
 
             if fate.drop:
                 stats.dropped += 1
+                stats.dropped_after_last_sent += 1
             else:
                 msg = encoder.encode(seq, start_wall)
                 if fate.reorder and held is None:
@@ -279,6 +285,7 @@ class SessionStreamer:
                     ok = await self._send(msg)
                     if ok:
                         stats.sent += 1
+                        stats.dropped_after_last_sent = 0
                         if fate.duplicate and await self._send(msg):
                             stats.duplicated += 1
                         if held is not None and await self._send(held):
@@ -289,6 +296,7 @@ class SessionStreamer:
         if self._conn is not None:
             if held is not None and await self._send(held):
                 stats.sent += 1
+                stats.reordered_sent_last += 1
             if self._conn is not None:
                 await self._send(json.dumps({"type": "end", "session_id": cfg.session_id}))
                 await asyncio.sleep(0.05)  # let the end message flush before closing
