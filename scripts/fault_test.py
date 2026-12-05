@@ -32,6 +32,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kill_worker import kill_worker_holding_jobs
 from load_test import parse_replayer_summary
 from measure_latency import compose, counters, drained, live_workers
 from sysinfo import docker_info, host_info
@@ -209,44 +210,9 @@ def packet_faults(r: Any) -> dict[str, Any]:
     return res
 
 
-def consumer_pending(r: Any, container_id: str) -> tuple[str, int]:
-    """Pending jobs held by the worker running in this container. Consumer names are
-    ``<hostname>-<pid>`` and a container's hostname is its short id."""
-    for c in r.xinfo_consumers(keys.WINDOWS_STREAM, keys.WORKER_GROUP):
-        name = c["name"].decode()
-        if name.startswith(container_id[:12]):
-            return name, int(c["pending"])
-    return "", 0
-
-
 def worker_kill(r: Any) -> dict[str, Any]:
-    """Kill a worker *while it holds unacknowledged jobs*. A batch takes ~2 ms, so a kill at
-    a random moment almost always hits an idle worker and proves nothing. Instead: freeze
-    the worker (``docker pause``, i.e. SIGSTOP), check whether it holds jobs, and if not,
-    let it run a few ms and try again. Once it holds jobs, kill it frozen: exactly a crash
-    between reading a batch and acknowledging it."""
-
     def fault() -> dict[str, Any]:
-        victim = subprocess.run(
-            ["docker", "compose", "ps", "-q", "worker"], cwd=REPO, capture_output=True, text=True
-        ).stdout.split()[0]
-        t, attempts, held, consumer = time.monotonic(), 0, 0, ""
-        while time.monotonic() - t < 30:
-            attempts += 1
-            subprocess.run(["docker", "pause", victim], capture_output=True)
-            consumer, held = consumer_pending(r, victim)
-            if held > 0:
-                break
-            subprocess.run(["docker", "unpause", victim], capture_output=True)
-            time.sleep(0.003 * (attempts % 7))  # vary the phase against the 0.5 s window step
-        subprocess.run(["docker", "kill", victim], capture_output=True)
-        return {
-            "killed": victim[:12],
-            "consumer": consumer,
-            "at_s": FAULT_AT_S,
-            "pause_attempts": attempts,
-            "jobs_held_when_killed": held,
-        }
+        return {**kill_worker_holding_jobs(r), "at_s": FAULT_AT_S}
 
     res = run_scenario("worker_kill", r, [], fault)
     o, held = res["outcomes"], res["fault"]["jobs_held_when_killed"]

@@ -43,6 +43,18 @@ to whoever can reach the port. Before exposing it beyond localhost it would need
 
 ## Dashboard (Phase 6)
 
+![Demo: a live session on the dashboard; one of two workers is killed while holding a job, is marked lost, and the other worker reclaims its job while predictions continue](docs/images/demo.gif)
+
+*Real time, 42 s, recorded headlessly with Playwright
+([`dashboard/scripts/record-demo.mjs`](dashboard/scripts/record-demo.mjs)). Held-out subject
+1 (never trained on) at real-time speed, plus 9 synthetic background sessions, two workers.
+From about 6 s, one worker is repeatedly frozen until it holds an unacknowledged job; at
+about 19 s it is killed. It turns **Lost** after 5 s without heartbeats, the other worker
+reclaims its job (**Reclaimed 1**), and predictions continue with nothing stale or lost.*
+***The accuracy shown is one subject over about a minute** (it climbs from 44% to 65% in this
+clip). **The cross-subject estimate on people the model never saw is 45.7%** (95% CI 43.7% to
+47.7%, chance 33.3%; see [`docs/MODEL_RESULTS.md`](docs/MODEL_RESULTS.md)).*
+
 ![NeuroStream dashboard: live EEG, prediction, accuracy and latency charts with a hot-swap marker, and a killed worker shown as lost](docs/images/dashboard.png)
 
 A real session (held-out subject 1, real time, two workers). About a minute in, the model
