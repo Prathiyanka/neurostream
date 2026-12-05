@@ -100,6 +100,34 @@ windows complete together every 0.5 s), not compute: inference is about 2 ms per
 3-worker tail is noisy because of host-level CPU stalls on this laptop (Docker Desktop on
 Windows); the benchmark page shows how that was diagnosed.
 
+## Load and fault tests (Phase 7)
+
+Load sweep, synthetic 64-channel sessions at real-time speed, one worker, two runs per size
+(full tables, CPU per container and analysis: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)):
+
+| Streams | Throughput (windows/s) | Stale or lost | Latency p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 1 | 2.0 | 0 | 6.2 / 7.7 ms | 14.0 / 13.2 ms | 16.4 / 15.7 ms |
+| 10 | 20.2 / 20.0 | 0 | 14.5 / 16.8 ms | **35.8 / 34.2 ms** | 43.7 / 40.5 ms |
+| 25 | 50.3 / 50.2 | 0 | 13.6 / 12.8 ms | 36.0 / 27.3 ms | 50.0 / 37.1 ms |
+| 50 | 100.3 / 100.2 | 0 | 15.6 / 17.5 ms | 75.3 / 101.0 ms | 151.1 / 173.3 ms |
+
+- **Scaling the worker tier:** draining a 10,000-job backlog, 1 / 2 / 4 workers handle
+  598 / 791 / 1,303 jobs/s; at 50 streams p95 drops from 63 ms (1 worker) to 26 ms (2 or 4).
+- **Bottleneck: this laptop's 4-core CPU, shared by the load generator and the system.**
+  Over 20 runs at 50 streams, the load generator's CPU use predicts p95 latency (Spearman
+  ρ = 0.94), and even the model's fixed-size inference calls slow down 5 to 8x when the
+  generator is busy. No pipeline stage is saturated. Before Phase 7, 50 streams did not
+  keep up at all (637 windows skipped, p95 2 s); disabling WebSocket compression was the
+  fix that mattered.
+- **Faults, end to end** (`scripts/fault_test.py`, 24 of 24 checks pass): dropped,
+  duplicated and reordered packets are counted exactly; a worker killed while holding jobs
+  loses nothing (the survivor reclaims them); ingest and Postgres outages lose nothing.
+  **Redis restart: no data silently lost; windows older than the stale threshold are
+  skipped and counted** (162 windows, about 4 s per session, for a 4.6 s restart). Every
+  window job ends up predicted, stale or counted as lost, and the books are checked to
+  balance in every scenario.
+
 ## Model results (Phase 3)
 
 Three classes (rest / imagined left fist / imagined right fist), evaluated on **people the
@@ -185,7 +213,7 @@ with `--drop-prob`, `--duplicate-prob`, `--reorder-prob`, `--jitter-ms`,
 | `scripts/` | Cross-platform helper scripts (Python, so they work on Windows) |
 | `tests/` | `unit/` and `integration/` pytest suites |
 | `models/` | Exported ONNX models + model cards (each ~30 KB, committed so workers run without training) |
-| `benchmarks/results/` | Raw latency benchmark results (JSON), summarized in `docs/BENCHMARKS.md` |
+| `benchmarks/results/` | Raw results (JSON) of the latency, load, capacity and fault runs, summarized in `docs/BENCHMARKS.md` |
 | `docs/` | Dataset notes, model results, benchmarks |
 
 ## Design decisions (so far)
@@ -209,8 +237,8 @@ with `--drop-prob`, `--duplicate-prob`, `--reorder-prob`, `--jitter-ms`,
   - *Cost:* data amplification. Each 64 x 400 float32 job is 102 KB and there are 2 per
     second, about 205 KB/s per session versus 41 KB/s of raw signal (5x, i.e.
     span / step = 400 / 80). At 50 sessions that's about 10 MB/s through Redis: fine on
-    one host. Next optimizations, to be justified by Phase 7 load tests: send only the
-    model's 21 channels (3x less), or float16.
+    one host. Phase 7 then cut it 3x: jobs now carry only the model's 21 channels, which
+    about halved Redis CPU at 50 streams (float16 was not needed).
   - *Alternative rejected:* sticky session-to-worker assignment (leases). It's less data,
     but rebalancing and crash recovery are harder (the new owner must rebuild filter
     state), and that's exactly the part the project needs to show is correct.
@@ -308,6 +336,8 @@ with `--drop-prob`, `--duplicate-prob`, `--reorder-prob`, `--jitter-ms`,
 - **Sequence policy: detect, don't reorder.** Packet seq ahead of expected = gap (packets
   presumed lost); behind = *late* if it was marked missing, otherwise *duplicate*. There is
   no reorder buffer, because it would add latency to every packet to fix a rare event.
+  The device's hello says which seq it starts at (`next_seq`), so even a lost *first*
+  packet is counted; the Phase 7 fault test found that it was not before.
   Short gaps (<= 0.25 s) are filled by holding the last value. Those samples are labeled
   unknown and counted per window. Longer gaps restart the window grid instead of
   inventing signal.
@@ -323,7 +353,10 @@ with `--drop-prob`, `--duplicate-prob`, `--reorder-prob`, `--jitter-ms`,
   separate field of each packet and of each window job. The model only ever gets `data`.
 - **Wire formats:** JSON over WebSocket from the device (easy to debug, and Pydantic
   validates it). Raw little-endian float32 bytes inside Redis (compact, and decoding is a
-  zero-copy view). Whether JSON parsing becomes the bottleneck is measured in Phase 7.
+  zero-copy view). Phase 7 measured that JSON parsing is not the bottleneck at 50 streams
+  (ingest averages 0.6 to 0.7 of a CPU), but WebSocket per-message compression was: about
+  760 µs of CPU per packet. It is now off between device and ingest, trading bandwidth
+  (which a LAN has) for CPU (which this laptop does not).
 - **Evaluate on unseen people, report balanced accuracy, bootstrap over subjects.** Half
   the windows are `rest`, so plain accuracy rewards "always rest" with 49.5%. Windows from
   one person are correlated, so CIs resample subjects, not windows, and model comparisons
