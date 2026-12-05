@@ -289,7 +289,7 @@ was predicted, skipped as stale and counted, or (by design, under overload) coun
 | `packet_faults` | 2% dropped, 2% duplicated, 1% reordered packets, 20 ms jitter | 2,318 | 2,318 | 0 | 0 | Ingest's counters match what the replayer injected **exactly**: 227 duplicates detected of 227 sent, 113 late of 113 detectable reorders, 375 missing = 262 detectable drops + 113 late |
 | `worker_kill` | A worker is killed **while holding unacknowledged jobs** | 2,320 | 2,320 | 0 | 0 | The survivor reclaimed the dead worker's job(s) (1 held, 1 reclaimed); every window of every session got a prediction, no gaps |
 | `redis_restart` | `docker compose restart redis` (4.6 s down) | 2,320 | 2,158 | **162** | 0 | All workers and sessions recover; windows older than the stale threshold are skipped and counted |
-| `ingest_restart` | `docker compose restart ingest` (2.1 s) | 1,961 | 1,961 | 0 | 0 | Every session reconnects and resumes, with exactly one gap each |
+| `ingest_restart` | `docker compose restart ingest` (2.4 s) | 2,028 | 2,028 | 0 | 0 | Every session reconnects and resumes, with exactly one gap each (recorded after the backoff fix below) |
 | `postgres_outage` | Postgres stopped for 30 s | 2,320 | 2,320 | 0 | 0 | 1,220 predictions waited in Redis during the outage; afterwards all 2,320 were in Postgres, no gaps in any session |
 
 Details worth knowing:
@@ -314,13 +314,29 @@ Details worth knowing:
   It is not "zero loss", and the system does not claim it is: the loss is bounded,
   visible on the dashboard, and accounted for. Redis runs with `appendonly yes`, so the
   streams themselves survive the restart.
-- **Ingest restart: each session has a gap of about 8 to 10 s, though the restart takes
-  2.1 s.** Two reasons, both measured: (1) the replayer reconnects with exponential
-  backoff (0.1, 0.2, 0.4, 0.8, 1.6, then 2 s), so its retries often land well after ingest
-  is back. Each session made 6 failed connection attempts, was offline about 6.5 s and
-  lost ~65 packets; (2) a restarted
-  ingest has no state, so it needs a full 2 s window plus 1 s of filter padding of new data
-  before the first new window. Capping the backoff lower would shorten (1).
+- **Ingest restart, before and after a reconnect fix.** The first runs showed each session
+  without predictions for ~9.7 s although `docker compose restart ingest` took 2.1 s. One
+  cause was the replayer's reconnect backoff (0.1, 0.2, 0.4, 0.8, 1.6, then 2 s), whose
+  retries often landed long after ingest was back. Phase 8 capped it at 0.5 s with jitter
+  (waits from 0.05 s, each drawn from [b/2, b]). Same scenario, measured
+  (`recovery` in the result files):
+
+  | Run | Restart | Failed attempts per session | Offline per session | Prediction gap, median (max) |
+  |---|---|---|---|---|
+  | Before (2 s cap) | 2.1 s | 6.0 | 6.51 s | 9.70 s (9.70 s) |
+  | After (0.5 s cap), run 1 | 2.4 s | 10.4 | 4.95 s | 7.95 s (8.90 s) |
+  | After (0.5 s cap), run 2 | 2.4 s | 9.1 | 4.91 s | 8.00 s (8.20 s) |
+
+  **The fix saves ~1.6 s of signal per session.** What remains, from ingest's logs of run
+  2: ingest was unreachable for **4.2 s** (0.5 s graceful shutdown, 0.85 s for Docker to
+  restart the container, and **2.9 s of Python start-up** before the server accepts
+  connections); sessions reconnected on average ~0.7 s after it was ready (4.9 − 4.2 s;
+  the same subtraction for the run before the fix gives ~2.3 s, assuming a similar
+  4.2 s outage, which was not logged);
+  and a restarted ingest has no state, so it needs a full 2 s window plus 1 s of filter
+  padding of new data before its first window (3 s). Next lever: ingest's start-up time,
+  or running two ingest replicas so a restart is not an outage. Only this scenario
+  involves reconnecting, so the other four results were not rerun.
 - **The fault test found a bug.** Ingest started each session's sequence tracking at
   whatever packet arrived first, so a lost **first** packet was never counted (and a first
   packet arriving after the second was called a duplicate instead of late). The device's

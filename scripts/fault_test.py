@@ -26,6 +26,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import psycopg
 from redis import Redis
 from redis.exceptions import RedisError
@@ -280,6 +281,21 @@ def redis_restart(r: Any) -> dict[str, Any]:
     return res
 
 
+def recovery_summary(res: dict[str, Any]) -> dict[str, float]:
+    """How long the outage cost each session, in seconds, from what was recorded:
+    offline = packets that came due while disconnected x 0.1 s per packet; prediction gap
+    = jump in window end between the last prediction before and the first after
+    (sample numbers at 160 Hz, so independent of any clock)."""
+    n = len(res["session_ids"])
+    jumps = sorted((b - a) / 160 for g in res["gaps"].values() for a, b in g)
+    return {
+        "offline_s_per_session": round(res["generator"]["lost_while_disconnected"] / n * 0.1, 2),
+        "connection_errors_per_session": round(res["generator"]["connection_errors"] / n, 1),
+        "prediction_gap_s_median": round(float(np.median(jumps)), 2) if jumps else 0.0,
+        "prediction_gap_s_max": round(max(jumps), 2) if jumps else 0.0,
+    }
+
+
 def ingest_restart(r: Any) -> dict[str, Any]:
     def fault() -> dict[str, Any]:
         t = time.monotonic()
@@ -288,6 +304,7 @@ def ingest_restart(r: Any) -> dict[str, Any]:
 
     res = run_scenario("ingest_restart", r, [], fault)
     gaps = res["gaps"]
+    res["recovery"] = recovery_summary(res)
     res["checks"] = {
         "every session resumed (exactly one gap each)": len(gaps) == STREAMS
         and all(len(g) == 1 for g in gaps.values()),

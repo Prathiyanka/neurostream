@@ -23,31 +23,31 @@
   }
  },
  "fault": {
-  "restart_s": 2.1,
+  "restart_s": 2.4,
   "at_s": 20
  },
  "generator": {
   "packets_total": 12000,
-  "sent": 10678,
+  "sent": 10998,
   "dropped": 0,
   "dropped_after_last_sent": 0,
   "reordered_sent_last": 0,
   "duplicated": 0,
   "reordered": 0,
   "disconnects": 0,
-  "connection_errors": 120,
-  "lost_while_disconnected": 1302,
+  "connection_errors": 181,
+  "lost_while_disconnected": 982,
   "errors_from_ingest": 0
  },
  "ingest": {
-  "received": 7058,
-  "accepted": 7058,
+  "received": 7488,
+  "accepted": 7488,
   "duplicates": 0,
   "late": 0,
   "gaps": 20,
-  "missing_packets": 1302,
+  "missing_packets": 982,
   "invalid": 0,
-  "windows_emitted": 1321,
+  "windows_emitted": 1408,
   "windows_with_fill": 0,
   "backpressure_drops": 0,
   "redis_errors": 0,
@@ -57,8 +57,8 @@
   "queue_depth": 0
  },
  "outcomes": {
-  "added": 1961,
-  "acked": 1961,
+  "added": 2028,
+  "acked": 2028,
   "stale": 0,
   "lost": 0,
   "dead_lettered": 0,
@@ -67,174 +67,180 @@
  },
  "conserved": true,
  "reclaimed": 0,
- "predictions": 1961,
- "unique_windows": 1961,
+ "predictions": 2028,
+ "unique_windows": 2028,
  "gaps": {
-  "synth1-b749c7": [
+  "synth4-aa05c4": [
    [
-    2879,
-    4431
+    2799,
+    4111
    ]
   ],
-  "synth4-dba97b": [
+  "synth7-1651eb": [
    [
-    2879,
-    4431
+    2799,
+    3919
    ]
   ],
-  "synth0-466578": [
+  "synth2-51797f": [
    [
-    2879,
-    4431
+    2799,
+    4095
    ]
   ],
-  "synth2-3a8433": [
+  "synth6-acdd53": [
    [
-    2879,
-    4431
+    2799,
+    3903
    ]
   ],
-  "synth5-ec24bc": [
+  "synth3-3adaa8": [
    [
-    2879,
-    4431
+    2799,
+    3903
    ]
   ],
-  "synth6-f4b82f": [
+  "synth9-132c6f": [
    [
-    2879,
-    4431
+    2799,
+    3919
    ]
   ],
-  "synth3-ad8c52": [
+  "synth5-43314d": [
    [
-    2879,
-    4431
+    2799,
+    3919
    ]
   ],
-  "synth7-d98444": [
+  "synth1-da8be7": [
    [
-    2879,
-    4431
+    2799,
+    4095
    ]
   ],
-  "synth9-705528": [
+  "synth8-2f0cad": [
    [
-    2879,
-    4207
+    2799,
+    4095
    ]
   ],
-  "synth8-e42b48": [
+  "synth0-e63687": [
    [
-    2879,
-    4431
+    2799,
+    3903
    ]
   ],
-  "synth6-bba048": [
+  "synth8-3d67e3": [
    [
-    2879,
-    4207
+    2799,
+    4095
    ]
   ],
-  "synth1-5a0b4e": [
+  "synth4-823f59": [
    [
-    2879,
-    4431
+    2799,
+    3887
    ]
   ],
-  "synth7-5867c0": [
+  "synth1-ec6b2e": [
    [
-    2879,
-    4207
+    2799,
+    4095
    ]
   ],
-  "synth9-d82809": [
+  "synth3-16433f": [
    [
-    2879,
-    4207
+    2799,
+    4095
    ]
   ],
-  "synth5-56c285": [
+  "synth7-d6eb2f": [
    [
-    2879,
-    4207
+    2799,
+    4111
    ]
   ],
-  "synth4-bc18d2": [
+  "synth5-1a0d5c": [
    [
-    2879,
-    4431
+    2799,
+    4063
    ]
   ],
-  "synth0-124dda": [
+  "synth2-e5e12f": [
    [
-    2879,
-    4431
+    2799,
+    4111
    ]
   ],
-  "synth8-163dd8": [
+  "synth9-cf3685": [
    [
-    2879,
-    4207
+    2799,
+    3871
    ]
   ],
-  "synth2-550216": [
+  "synth6-8b9846": [
    [
-    2879,
-    4207
+    2799,
+    4095
    ]
   ],
-  "synth3-25966c": [
+  "synth0-3904fd": [
    [
-    2879,
-    4431
+    2799,
+    3887
    ]
   ]
  },
  "last_window_end_sample": {
-  "synth3-ad8c52": 9551,
-  "synth0-466578": 9551,
-  "synth1-5a0b4e": 9551,
-  "synth4-bc18d2": 9551,
-  "synth2-550216": 9567,
-  "synth5-ec24bc": 9551,
-  "synth8-e42b48": 9551,
-  "synth6-f4b82f": 9551,
-  "synth1-b749c7": 9551,
-  "synth9-705528": 9567,
-  "synth3-25966c": 9551,
-  "synth8-163dd8": 9567,
-  "synth6-bba048": 9567,
-  "synth9-d82809": 9567,
-  "synth7-d98444": 9551,
-  "synth5-56c285": 9567,
-  "synth7-5867c0": 9567,
-  "synth4-dba97b": 9551,
-  "synth2-3a8433": 9551,
-  "synth0-124dda": 9551
+  "synth3-16433f": 9535,
+  "synth2-e5e12f": 9551,
+  "synth0-3904fd": 9567,
+  "synth3-3adaa8": 9583,
+  "synth5-43314d": 9599,
+  "synth7-d6eb2f": 9551,
+  "synth6-8b9846": 9535,
+  "synth2-51797f": 9535,
+  "synth9-cf3685": 9551,
+  "synth9-132c6f": 9599,
+  "synth4-823f59": 9567,
+  "synth8-3d67e3": 9535,
+  "synth6-acdd53": 9583,
+  "synth7-1651eb": 9599,
+  "synth1-da8be7": 9535,
+  "synth4-aa05c4": 9551,
+  "synth1-ec6b2e": 9535,
+  "synth0-e63687": 9583,
+  "synth5-1a0d5c": 9583,
+  "synth8-2f0cad": 9535
  },
  "session_ids": [
-  "synth0-124dda",
-  "synth0-466578",
-  "synth1-5a0b4e",
-  "synth1-b749c7",
-  "synth2-3a8433",
-  "synth2-550216",
-  "synth3-25966c",
-  "synth3-ad8c52",
-  "synth4-bc18d2",
-  "synth4-dba97b",
-  "synth5-56c285",
-  "synth5-ec24bc",
-  "synth6-bba048",
-  "synth6-f4b82f",
-  "synth7-5867c0",
-  "synth7-d98444",
-  "synth8-163dd8",
-  "synth8-e42b48",
-  "synth9-705528",
-  "synth9-d82809"
+  "synth0-3904fd",
+  "synth0-e63687",
+  "synth1-da8be7",
+  "synth1-ec6b2e",
+  "synth2-51797f",
+  "synth2-e5e12f",
+  "synth3-16433f",
+  "synth3-3adaa8",
+  "synth4-823f59",
+  "synth4-aa05c4",
+  "synth5-1a0d5c",
+  "synth5-43314d",
+  "synth6-8b9846",
+  "synth6-acdd53",
+  "synth7-1651eb",
+  "synth7-d6eb2f",
+  "synth8-2f0cad",
+  "synth8-3d67e3",
+  "synth9-132c6f",
+  "synth9-cf3685"
  ],
+ "recovery": {
+  "offline_s_per_session": 4.91,
+  "connection_errors_per_session": 9.1,
+  "prediction_gap_s_median": 8.0,
+  "prediction_gap_s_max": 8.2
+ },
  "checks": {
   "every session resumed (exactly one gap each)": true,
   "no job lost": true,

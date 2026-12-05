@@ -63,8 +63,9 @@ class SessionConfig:
     max_connect_attempts: int | None = None  # None == retry forever
     # Cap on the wait between connection attempts. Low, because a device that is offline
     # loses every packet that comes due (it does not buffer), so each second of waiting
-    # after the server is back is a second of lost signal. 0.5 s cut the gap after an
-    # ingest restart from ~9 s to ~5 s (docs/BENCHMARKS.md).
+    # after the server is back is a second of lost signal. Lowering the cap from 2 s to
+    # 0.5 s cut the time offline after an ingest restart from 6.5 s to 4.9 s per session
+    # (docs/BENCHMARKS.md); most of what remains is ingest's own startup.
     reconnect_max_backoff_s: float = 0.5
 
 
