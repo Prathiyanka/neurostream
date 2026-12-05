@@ -17,8 +17,9 @@ import contextlib
 import json
 import logging
 import math
+import random
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -60,6 +61,11 @@ class SessionConfig:
     send_truth: bool = True
     faults: FaultConfig = field(default_factory=FaultConfig)
     max_connect_attempts: int | None = None  # None == retry forever
+    # Cap on the wait between connection attempts. Low, because a device that is offline
+    # loses every packet that comes due (it does not buffer), so each second of waiting
+    # after the server is back is a second of lost signal. 0.5 s cut the gap after an
+    # ingest restart from ~9 s to ~5 s (docs/BENCHMARKS.md).
+    reconnect_max_backoff_s: float = 0.5
 
 
 @dataclass
@@ -160,6 +166,16 @@ async def _drain_replies(conn: Connection, stats: StreamStats) -> None:
         return
 
 
+def backoff_delays(max_s: float, rng: random.Random, first_s: float = 0.05) -> Iterator[float]:
+    """Waits between connection attempts: exponential from ``first_s``, capped at
+    ``max_s``, each drawn from [b/2, b] ("equal jitter") so that many devices dropped at
+    the same moment (e.g. by an ingest restart) do not all retry in lockstep."""
+    b = first_s
+    while True:
+        yield rng.uniform(b / 2, b)
+        b = min(b * 2, max_s)
+
+
 class SessionStreamer:
     def __init__(
         self, cfg: SessionConfig, rec: Recording, connector: Connector = default_connector
@@ -172,6 +188,7 @@ class SessionStreamer:
         self._conn: Connection | None = None
         self._reader: asyncio.Task[None] | None = None
         self._stop_requested = False
+        self._rng = random.Random()  # backoff jitter only; faults have their own seed
 
     def stop(self) -> None:
         """Ask a running session to end early. It finishes the packet in progress, sends
@@ -192,7 +209,8 @@ class SessionStreamer:
         return int(limit)
 
     async def _connect(self, next_seq: int = 0) -> None:
-        attempts, backoff = 0, 0.1
+        attempts = 0
+        delays = backoff_delays(self.cfg.reconnect_max_backoff_s, self._rng)
         while True:
             attempts += 1
             try:
@@ -206,9 +224,9 @@ class SessionStreamer:
                 self.stats.connection_errors += 1
                 if self.cfg.max_connect_attempts and attempts >= self.cfg.max_connect_attempts:
                     raise ConnectionError(f"could not connect to {self.cfg.url}") from exc
-                log.warning("connect failed, retrying in %.1fs: %s", backoff, exc)
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, 2.0)
+                delay = next(delays)
+                log.warning("connect failed, retrying in %.2fs: %s", delay, exc)
+                await asyncio.sleep(delay)
 
     async def _close(self) -> None:
         if self._reader is not None:

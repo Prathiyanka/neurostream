@@ -152,7 +152,9 @@ class ReplayManager:
             loop=req.loop,
             max_seconds=req.max_seconds,
             faults=FaultConfig(**f.model_dump(), seed=req.seed),
-            max_connect_attempts=10,
+            # Give up after ~9 to 19 s of retrying (jittered waits of at most 0.5 s), about
+            # what 10 attempts gave with the old 2 s cap: long enough to ride out a restart.
+            max_connect_attempts=40,
         )
         replay = Replay(session_id, req, SessionStreamer(cfg, rec))
         replay.task = asyncio.create_task(self._run(replay))

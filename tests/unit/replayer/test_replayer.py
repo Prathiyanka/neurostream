@@ -1,5 +1,7 @@
 import asyncio
+import itertools
 import json
+import random
 import time
 
 import numpy as np
@@ -7,7 +9,7 @@ import pytest
 
 from replayer.faults import FaultConfig, FaultInjector
 from replayer.recording import synthetic_recording
-from replayer.streamer import SessionConfig, SessionStreamer, build_packet
+from replayer.streamer import SessionConfig, SessionStreamer, backoff_delays, build_packet
 
 
 class FakeConnection:
@@ -190,3 +192,34 @@ def test_cached_packet_encoding_matches_build_packet() -> None:
                 assert json.loads(enc.encode(seq, 1000.0)) == build_packet(
                     rec, "s", seq, 16, 1000.0, truth
                 )
+
+
+def test_backoff_grows_to_its_cap_with_jitter() -> None:
+    d = list(itertools.islice(backoff_delays(0.5, random.Random(1)), 12))
+    nominal = [0.05, 0.1, 0.2, 0.4] + [0.5] * 8
+    assert all(b / 2 <= x <= b for x, b in zip(d, nominal, strict=True))
+    assert max(d) <= 0.5 and len(set(d)) == len(d)  # jittered: no two waits identical
+
+
+def test_server_retry_budget_rides_out_a_restart() -> None:
+    """The replayer service gives up after 40 attempts: at least ~9 s even when every
+    jittered wait comes out at its minimum, so a few-second ingest restart is survived."""
+    waits = [b / 2 for b in [0.05, 0.1, 0.2, 0.4] + [0.5] * 35]  # 39 waits between 40 tries
+    assert sum(waits) > 9.0
+
+
+async def test_reconnects_within_the_backoff_cap_when_the_server_returns() -> None:
+    dev = FakeDevice()
+    refusals = 0
+
+    async def flaky(url: str) -> FakeConnection:
+        nonlocal refusals
+        if refusals < 8:  # down for several attempts: the waits reach the 0.5 s cap
+            refusals += 1
+            raise OSError("refused")
+        return await dev.connect(url)
+
+    t = time.monotonic()
+    stats = await SessionStreamer(cfg(reconnect_max_backoff_s=0.05), REC, flaky).run()
+    assert stats.connection_errors == 8 and dev.connections == 1
+    assert time.monotonic() - t < 1.0  # 8 waits, none longer than the 0.05 s cap
