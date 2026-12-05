@@ -9,7 +9,7 @@ fist) with a model trained on the PhysioNet EEGMMIDB dataset, and shows everythi
 dashboard. A replayer service plays recorded EEG as if it came from a live headset, so the
 rest of the system works the same with real hardware.
 
-**Status:** Phase 6 (dashboard) of 8 done. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the full plan.
+**Status:** Phase 7 (hardening: load and fault tests) of 8 done. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the full plan.
 
 ## Architecture
 
