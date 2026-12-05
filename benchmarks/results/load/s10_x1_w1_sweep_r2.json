@@ -1,0 +1,178 @@
+{
+ "config": {
+  "streams": 10,
+  "workers": 1,
+  "seconds": 60.0,
+  "speed": 1.0,
+  "offered_windows_per_s": 20.0,
+  "signal": "synthetic, 64 channels, 160 Hz, 16-sample packets"
+ },
+ "machine": {
+  "host": {
+   "os": "Windows-10-10.0.26300-SP0",
+   "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+   "logical_cpus": 8,
+   "ram_gb": 15.7,
+   "ci": false
+  },
+  "docker": {
+   "os": "Docker Desktop",
+   "kernel": "5.15.167.4-microsoft-standard-WSL2",
+   "server_version": "29.9.3",
+   "cpus": 8,
+   "memory_gb": 7.6
+  }
+ },
+ "stream_seconds": 62.1,
+ "generator": {
+  "packets_total": 6000,
+  "sent": 6000,
+  "dropped": 0,
+  "dropped_after_last_sent": 0,
+  "reordered_sent_last": 0,
+  "duplicated": 0,
+  "reordered": 0,
+  "disconnects": 0,
+  "connection_errors": 0,
+  "lost_while_disconnected": 0,
+  "errors_from_ingest": 0,
+  "generators": 1,
+  "packets_expected": 6000
+ },
+ "throughput_per_s": 20.01340114818344,
+ "predictions": 1160,
+ "outcomes": {
+  "added": 1160,
+  "acked": 1160,
+  "stale": 0,
+  "lost": 0,
+  "dead_lettered": 0,
+  "pending": 0,
+  "lag": 0
+ },
+ "conserved": true,
+ "reclaimed": 0,
+ "latency": {
+  "latency_ms": {
+   "p50": 16.835927963256836,
+   "p95": 34.20674800872803,
+   "p99": 40.4740571975708,
+   "max": 49.67141151428223,
+   "mean": 18.032613988930496
+  },
+  "queue_ms": {
+   "p50": 8.651018142700195,
+   "p95": 23.30470085144043,
+   "p99": 29.505491256713867,
+   "max": 38.08856010437012,
+   "mean": 10.342781476041871
+  },
+  "worker_ms": {
+   "p50": 6.517171859741211,
+   "p95": 14.438390731811523,
+   "p99": 20.098447799682617,
+   "max": 21.213769912719727,
+   "mean": 7.346752690215968
+  },
+  "inference_ms": {
+   "p50": 2.3112650001166912,
+   "p95": 4.72902299998168,
+   "p99": 7.051118000163115,
+   "max": 7.738302999996449,
+   "mean": 2.54098106413855
+  }
+ },
+ "batch_size_mean": 4.560344827586207,
+ "queue_depth": {
+  "max": 9,
+  "p95": 5.0
+ },
+ "resources": {
+  "api": {
+   "cpu_pct_mean": 15.1,
+   "cpu_pct_max": 36.8,
+   "mem_mib_max": 135.8
+  },
+  "dashboard": {
+   "cpu_pct_mean": 0.0,
+   "cpu_pct_max": 0.0,
+   "mem_mib_max": 8.3
+  },
+  "ingest": {
+   "cpu_pct_mean": 18.1,
+   "cpu_pct_max": 44.6,
+   "mem_mib_max": 55.4
+  },
+  "load-generator": {
+   "cpu_pct_mean": 20.3,
+   "cpu_pct_max": 116.7,
+   "mem_mib_max": 104.0
+  },
+  "postgres": {
+   "cpu_pct_mean": 1.5,
+   "cpu_pct_max": 5.6,
+   "mem_mib_max": 70.8
+  },
+  "redis": {
+   "cpu_pct_mean": 7.8,
+   "cpu_pct_max": 81.8,
+   "mem_mib_max": 231.9
+  },
+  "replayer": {
+   "cpu_pct_mean": 4.5,
+   "cpu_pct_max": 30.2,
+   "mem_mib_max": 58.7
+  },
+  "worker": {
+   "cpu_pct_mean": 14.6,
+   "cpu_pct_max": 56.3,
+   "mem_mib_max": 159.8
+  }
+ },
+ "redis": {
+  "used_memory_mib": 217.9,
+  "aof_rewrites_during_run": 0,
+  "commands": {
+   "xadd": {
+    "calls": 8320,
+    "usec_per_call": 37.2,
+    "share_of_one_core_pct": 0.5
+   },
+   "hgetall": {
+    "calls": 18973,
+    "usec_per_call": 6.3,
+    "share_of_one_core_pct": 0.2
+   },
+   "exec": {
+    "calls": 983,
+    "usec_per_call": 96.8,
+    "share_of_one_core_pct": 0.2
+   },
+   "hset": {
+    "calls": 6090,
+    "usec_per_call": 12.8,
+    "share_of_one_core_pct": 0.1
+   },
+   "xreadgroup": {
+    "calls": 1486,
+    "usec_per_call": 56.1,
+    "share_of_one_core_pct": 0.1
+   },
+   "evalsha": {
+    "calls": 358,
+    "usec_per_call": 45.6,
+    "share_of_one_core_pct": 0.0
+   },
+   "xautoclaim": {
+    "calls": 108,
+    "usec_per_call": 19.5,
+    "share_of_one_core_pct": 0.0
+   },
+   "hincrby": {
+    "calls": 1397,
+    "usec_per_call": 5.9,
+    "share_of_one_core_pct": 0.0
+   }
+  }
+ }
+}
