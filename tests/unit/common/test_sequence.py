@@ -17,6 +17,23 @@ def test_stream_may_start_at_any_seq() -> None:
     assert st == [SeqStatus.OK, SeqStatus.OK]
 
 
+def test_lost_first_packet_is_a_gap_when_the_start_is_known() -> None:
+    t = SequenceTracker(first_seq=0)
+    r = t.observe(1)
+    assert r.status is SeqStatus.GAP and r.missing == 1
+    assert t.observe(0).status is SeqStatus.LATE  # it was missing, not a duplicate
+
+
+def test_known_start_mid_stream_after_reconnect_to_a_fresh_ingest() -> None:
+    st, _ = statuses_from(41, [41, 42])
+    assert st == [SeqStatus.OK, SeqStatus.OK]
+
+
+def statuses_from(first: int, seqs: list[int]) -> tuple[list[SeqStatus], SequenceTracker]:
+    t = SequenceTracker(first_seq=first)
+    return [t.observe(s).status for s in seqs], t
+
+
 def test_gap_reports_number_of_missing_packets() -> None:
     t = SequenceTracker()
     t.observe(0)

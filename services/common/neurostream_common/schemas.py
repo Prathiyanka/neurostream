@@ -29,6 +29,11 @@ class SessionHello(_Strict):
     chunk_size: Annotated[int, Field(ge=1, le=10_000)]
     units: Literal["uV"] = "uV"
     subject: int | None = None  # metadata only (which recording is being replayed)
+    # The seq of the first packet this connection will send (0 for a new stream). Lets an
+    # ingest that has no state for the session (first connect, or after an ingest
+    # restart) detect a lost *first* packet. Optional: without it, ingest starts from
+    # whatever packet arrives first, as protocol 1 always did.
+    next_seq: Annotated[int, Field(ge=0)] | None = None
 
     @model_validator(mode="after")
     def _unique_channels(self) -> SessionHello:

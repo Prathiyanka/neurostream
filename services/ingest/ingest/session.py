@@ -60,7 +60,8 @@ class SessionState:
     ) -> None:
         self.hello = hello
         self.spec = WindowSpec(sfreq=hello.sfreq, window_s=window_s, step_s=step_s, pad_s=pad_s)
-        self.tracker = SequenceTracker()
+        # A reconnect keeps this state (keyed by session), so only the first hello sets it.
+        self.tracker = SequenceTracker(first_seq=hello.next_seq)
         # Window only the channels jobs will carry: less data per job *and* less work here.
         self.payload_idx, self.payload_names = payload_selection(hello.ch_names, payload_channels)
         self.windower = StreamingWindower(

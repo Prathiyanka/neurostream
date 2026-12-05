@@ -126,6 +126,11 @@ async def test_injected_disconnects_lose_packets_and_reconnect() -> None:
     assert len(hellos) == dev.connections
     assert stats.lost_while_disconnected > 0
     assert stats.sent + stats.lost_while_disconnected == stats.packets_total
+    # Each hello says where that connection starts: 0 first, then the seq it resumed at,
+    # which is never later than the first packet actually sent on that connection.
+    assert hellos[0]["next_seq"] == 0
+    starts = [m["next_seq"] for m in hellos]
+    assert starts == sorted(starts) and starts[1] > 0
 
 
 async def test_unexpected_connection_loss_reconnects() -> None:

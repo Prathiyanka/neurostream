@@ -133,3 +133,15 @@ def test_settings_payload_channels() -> None:
     assert Settings().payload() == MOTOR_CHANNELS
     assert Settings(payload_channels="all").payload() is None
     assert Settings(payload_channels="C3, Cz ,C4").payload() == ("C3", "Cz", "C4")
+
+
+def test_lost_first_packet_is_detected_when_hello_gives_next_seq() -> None:
+    hello = SessionHello(session_id="s1", sfreq=160.0, ch_names=CH, chunk_size=16, next_seq=0)
+    st = SessionState(hello, window_s=2.0, step_s=0.5, pad_s=1.0, max_fill_s=0.25)
+    assert st.process(pkt(1), 0.0, 0.0).status is SeqStatus.GAP  # seq 0 never arrived
+    assert st.metrics()["missing_packets"] == 1
+
+
+def test_without_next_seq_the_first_packet_received_starts_the_stream() -> None:
+    st = make_state()  # an older client: no next_seq in its hello
+    assert st.process(pkt(5), 0.0, 0.0).status is SeqStatus.OK

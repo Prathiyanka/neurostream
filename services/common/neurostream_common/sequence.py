@@ -42,8 +42,9 @@ class SeqCounters:
 
 
 class SequenceTracker:
-    def __init__(self, max_missing_ranges: int = 1024) -> None:
-        self.expected: int | None = None
+    def __init__(self, max_missing_ranges: int = 1024, first_seq: int | None = None) -> None:
+        # None: accept whatever arrives first (the device did not say where it starts).
+        self.expected: int | None = first_seq
         self.counters = SeqCounters()
         # (start, stop) half-open ranges of seqs we skipped; bounded so memory can't grow.
         self._missing: deque[tuple[int, int]] = deque(maxlen=max_missing_ranges)

@@ -132,7 +132,7 @@ class PacketEncoder:
         return head[:-1] + "," + body + "}"
 
 
-def hello_message(rec: Recording, cfg: SessionConfig) -> str:
+def hello_message(rec: Recording, cfg: SessionConfig, next_seq: int = 0) -> str:
     return json.dumps(
         {
             "type": "hello",
@@ -142,6 +142,7 @@ def hello_message(rec: Recording, cfg: SessionConfig) -> str:
             "chunk_size": cfg.chunk_size,
             "units": "uV",
             "subject": rec.subject,
+            "next_seq": next_seq,
         }
     )
 
@@ -190,13 +191,13 @@ class SessionStreamer:
             return 2**62  # effectively forever
         return int(limit)
 
-    async def _connect(self) -> None:
+    async def _connect(self, next_seq: int = 0) -> None:
         attempts, backoff = 0, 0.1
         while True:
             attempts += 1
             try:
                 conn = await self.connector(self.cfg.url)
-                await conn.send(hello_message(self.rec, self.cfg))
+                await conn.send(hello_message(self.rec, self.cfg, next_seq))
                 self._conn = conn
                 self._reader = asyncio.create_task(_drain_replies(conn, self.stats))
                 log.info("connected", extra={"session_id": self.cfg.session_id})
@@ -249,7 +250,7 @@ class SessionStreamer:
         seq = 0
         while seq < total and not self._stop_requested:
             if self._conn is None:
-                await self._connect()
+                await self._connect(seq)
                 due_now = int((loop.time() - t0) / period)
                 if due_now > seq:  # packets that came due while we were offline are gone
                     stats.lost_while_disconnected += min(due_now, total) - seq
