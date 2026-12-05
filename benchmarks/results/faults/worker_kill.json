@@ -1,0 +1,129 @@
+{
+ "scenario": "worker_kill",
+ "config": {
+  "streams": 20,
+  "seconds": 60,
+  "workers": 2,
+  "fault_at_s": 20
+ },
+ "machine": {
+  "host": {
+   "os": "Windows-10-10.0.26300-SP0",
+   "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+   "logical_cpus": 8,
+   "ram_gb": 15.7,
+   "ci": false
+  },
+  "docker": {
+   "os": "Docker Desktop",
+   "kernel": "5.15.167.4-microsoft-standard-WSL2",
+   "server_version": "29.9.3",
+   "cpus": 8,
+   "memory_gb": 7.6
+  }
+ },
+ "fault": {
+  "killed": "72a1b7ab665b",
+  "consumer": "72a1b7ab665b-1",
+  "at_s": 20,
+  "pause_attempts": 26,
+  "jobs_held_when_killed": 1
+ },
+ "generator": {
+  "packets_total": 12000,
+  "sent": 12000,
+  "dropped": 0,
+  "dropped_after_last_sent": 0,
+  "reordered_sent_last": 0,
+  "duplicated": 0,
+  "reordered": 0,
+  "disconnects": 0,
+  "connection_errors": 0,
+  "lost_while_disconnected": 0,
+  "errors_from_ingest": 0
+ },
+ "ingest": {
+  "received": 12000,
+  "accepted": 12000,
+  "duplicates": 0,
+  "late": 0,
+  "gaps": 0,
+  "missing_packets": 0,
+  "invalid": 0,
+  "windows_emitted": 2320,
+  "windows_with_fill": 0,
+  "backpressure_drops": 0,
+  "redis_errors": 0,
+  "connections": 20,
+  "windower_resets": 0,
+  "filled_samples": 0,
+  "queue_depth": 0
+ },
+ "outcomes": {
+  "added": 2320,
+  "acked": 2320,
+  "stale": 0,
+  "lost": 0,
+  "dead_lettered": 0,
+  "pending": 0,
+  "lag": 0
+ },
+ "conserved": true,
+ "reclaimed": 1,
+ "predictions": 2320,
+ "unique_windows": 2320,
+ "gaps": {},
+ "last_window_end_sample": {
+  "synth4-cac81c": 9599,
+  "synth5-c8cc63": 9599,
+  "synth5-e4be9e": 9599,
+  "synth1-8bc826": 9599,
+  "synth3-ce1b97": 9599,
+  "synth2-3e0c38": 9599,
+  "synth8-04cf7e": 9599,
+  "synth8-f8066e": 9599,
+  "synth0-6a6735": 9599,
+  "synth7-331454": 9599,
+  "synth1-7cacc3": 9599,
+  "synth3-6dbeb5": 9599,
+  "synth9-bc4bd9": 9599,
+  "synth4-84b8a8": 9599,
+  "synth9-046461": 9599,
+  "synth6-c61a76": 9599,
+  "synth0-39ff39": 9599,
+  "synth6-202bf9": 9599,
+  "synth7-926696": 9599,
+  "synth2-65b989": 9599
+ },
+ "session_ids": [
+  "synth0-39ff39",
+  "synth0-6a6735",
+  "synth1-7cacc3",
+  "synth1-8bc826",
+  "synth2-3e0c38",
+  "synth2-65b989",
+  "synth3-6dbeb5",
+  "synth3-ce1b97",
+  "synth4-84b8a8",
+  "synth4-cac81c",
+  "synth5-c8cc63",
+  "synth5-e4be9e",
+  "synth6-202bf9",
+  "synth6-c61a76",
+  "synth7-331454",
+  "synth7-926696",
+  "synth8-04cf7e",
+  "synth8-f8066e",
+  "synth9-046461",
+  "synth9-bc4bd9"
+ ],
+ "checks": {
+  "victim held unacknowledged jobs when killed": true,
+  "survivor reclaimed them (reclaimed > 0)": true,
+  "reclaimed >= jobs the victim held": true,
+  "no job lost": true,
+  "every job resolved": true,
+  "every window predicted (no gaps in any session)": true,
+  "job totals balance": true
+ }
+}

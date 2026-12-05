@@ -1,0 +1,244 @@
+{
+ "scenario": "redis_restart",
+ "config": {
+  "streams": 20,
+  "seconds": 60,
+  "workers": 2,
+  "fault_at_s": 20
+ },
+ "machine": {
+  "host": {
+   "os": "Windows-10-10.0.26300-SP0",
+   "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+   "logical_cpus": 8,
+   "ram_gb": 15.7,
+   "ci": false
+  },
+  "docker": {
+   "os": "Docker Desktop",
+   "kernel": "5.15.167.4-microsoft-standard-WSL2",
+   "server_version": "29.9.3",
+   "cpus": 8,
+   "memory_gb": 7.6
+  }
+ },
+ "fault": {
+  "restart_s": 4.6,
+  "at_s": 20
+ },
+ "generator": {
+  "packets_total": 12000,
+  "sent": 12000,
+  "dropped": 0,
+  "dropped_after_last_sent": 0,
+  "reordered_sent_last": 0,
+  "duplicated": 0,
+  "reordered": 0,
+  "disconnects": 0,
+  "connection_errors": 0,
+  "lost_while_disconnected": 0,
+  "errors_from_ingest": 0
+ },
+ "ingest": {
+  "received": 12000,
+  "accepted": 12000,
+  "duplicates": 0,
+  "late": 0,
+  "gaps": 0,
+  "missing_packets": 0,
+  "invalid": 0,
+  "windows_emitted": 2320,
+  "windows_with_fill": 0,
+  "backpressure_drops": 0,
+  "redis_errors": 63,
+  "connections": 20,
+  "windower_resets": 0,
+  "filled_samples": 0,
+  "queue_depth": 0
+ },
+ "outcomes": {
+  "added": 2320,
+  "acked": 2158,
+  "stale": 162,
+  "lost": 0,
+  "dead_lettered": 0,
+  "pending": 0,
+  "lag": 0
+ },
+ "conserved": true,
+ "reclaimed": 0,
+ "predictions": 2158,
+ "unique_windows": 2158,
+ "gaps": {
+  "synth0-25e6c4": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth8-491be6": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth1-9b1a9b": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth6-4c02e8": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth2-69244c": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth9-5883d5": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth7-bb5274": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth4-7db42c": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth7-44ec14": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth3-a43e93": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth3-638c48": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth4-be62ac": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth5-46e416": [
+   [
+    2959,
+    3759
+   ]
+  ],
+  "synth6-d816b8": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth5-51a0b5": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth1-ac38c8": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth0-831823": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth8-2dea27": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth2-098bfc": [
+   [
+    2959,
+    3679
+   ]
+  ],
+  "synth9-1d34ee": [
+   [
+    2959,
+    3759
+   ]
+  ]
+ },
+ "last_window_end_sample": {
+  "synth1-ac38c8": 9599,
+  "synth5-51a0b5": 9599,
+  "synth0-831823": 9599,
+  "synth4-be62ac": 9599,
+  "synth2-69244c": 9599,
+  "synth7-bb5274": 9599,
+  "synth9-5883d5": 9599,
+  "synth5-46e416": 9599,
+  "synth6-d816b8": 9599,
+  "synth1-9b1a9b": 9599,
+  "synth7-44ec14": 9599,
+  "synth8-2dea27": 9599,
+  "synth2-098bfc": 9599,
+  "synth3-638c48": 9599,
+  "synth4-7db42c": 9599,
+  "synth9-1d34ee": 9599,
+  "synth3-a43e93": 9599,
+  "synth6-4c02e8": 9599,
+  "synth8-491be6": 9599,
+  "synth0-25e6c4": 9599
+ },
+ "session_ids": [
+  "synth0-25e6c4",
+  "synth0-831823",
+  "synth1-9b1a9b",
+  "synth1-ac38c8",
+  "synth2-098bfc",
+  "synth2-69244c",
+  "synth3-638c48",
+  "synth3-a43e93",
+  "synth4-7db42c",
+  "synth4-be62ac",
+  "synth5-46e416",
+  "synth5-51a0b5",
+  "synth6-4c02e8",
+  "synth6-d816b8",
+  "synth7-44ec14",
+  "synth7-bb5274",
+  "synth8-2dea27",
+  "synth8-491be6",
+  "synth9-1d34ee",
+  "synth9-5883d5"
+ ],
+ "checks": {
+  "all workers back": true,
+  "every session predicted again after the restart": true,
+  "every job resolved": true,
+  "job totals balance": true
+ }
+}

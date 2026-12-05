@@ -1,0 +1,122 @@
+{
+ "scenario": "packet_faults",
+ "config": {
+  "streams": 20,
+  "seconds": 60,
+  "workers": 2,
+  "fault_at_s": 20
+ },
+ "machine": {
+  "host": {
+   "os": "Windows-10-10.0.26300-SP0",
+   "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+   "logical_cpus": 8,
+   "ram_gb": 15.7,
+   "ci": false
+  },
+  "docker": {
+   "os": "Docker Desktop",
+   "kernel": "5.15.167.4-microsoft-standard-WSL2",
+   "server_version": "29.9.3",
+   "cpus": 8,
+   "memory_gb": 7.6
+  }
+ },
+ "fault": {},
+ "generator": {
+  "packets_total": 12000,
+  "sent": 11737,
+  "dropped": 263,
+  "dropped_after_last_sent": 1,
+  "reordered_sent_last": 1,
+  "duplicated": 227,
+  "reordered": 114,
+  "disconnects": 0,
+  "connection_errors": 0,
+  "lost_while_disconnected": 0,
+  "errors_from_ingest": 0
+ },
+ "ingest": {
+  "received": 11964,
+  "accepted": 11624,
+  "duplicates": 227,
+  "late": 113,
+  "gaps": 364,
+  "missing_packets": 375,
+  "invalid": 0,
+  "windows_emitted": 2318,
+  "windows_with_fill": 1286,
+  "backpressure_drops": 0,
+  "redis_errors": 0,
+  "connections": 20,
+  "windower_resets": 0,
+  "filled_samples": 5984,
+  "queue_depth": 0
+ },
+ "outcomes": {
+  "added": 2318,
+  "acked": 2318,
+  "stale": 0,
+  "lost": 0,
+  "dead_lettered": 0,
+  "pending": 0,
+  "lag": 0
+ },
+ "conserved": true,
+ "reclaimed": 0,
+ "predictions": 2318,
+ "unique_windows": 2318,
+ "gaps": {},
+ "last_window_end_sample": {
+  "synth0-6f510b": 9599,
+  "synth5-a78f61": 9599,
+  "synth9-309bb2": 9599,
+  "synth6-311b35": 9599,
+  "synth4-04fa2c": 9535,
+  "synth6-8e24a6": 9599,
+  "synth5-659601": 9599,
+  "synth2-1dd195": 9599,
+  "synth7-358b9e": 9599,
+  "synth1-bd9a81": 9599,
+  "synth4-90d65c": 9599,
+  "synth8-607dc7": 9599,
+  "synth2-58b1ea": 9599,
+  "synth8-6eefec": 9599,
+  "synth0-6bf264": 9599,
+  "synth9-49d24e": 9599,
+  "synth3-be93af": 9599,
+  "synth3-5df84e": 9599,
+  "synth7-e29019": 9519,
+  "synth1-dd2a32": 9599
+ },
+ "session_ids": [
+  "synth0-6bf264",
+  "synth0-6f510b",
+  "synth1-bd9a81",
+  "synth1-dd2a32",
+  "synth2-1dd195",
+  "synth2-58b1ea",
+  "synth3-5df84e",
+  "synth3-be93af",
+  "synth4-04fa2c",
+  "synth4-90d65c",
+  "synth5-659601",
+  "synth5-a78f61",
+  "synth6-311b35",
+  "synth6-8e24a6",
+  "synth7-358b9e",
+  "synth7-e29019",
+  "synth8-607dc7",
+  "synth8-6eefec",
+  "synth9-309bb2",
+  "synth9-49d24e"
+ ],
+ "checks": {
+  "received = sent + duplicated": true,
+  "duplicates detected = duplicated": true,
+  "accepted = sent - late": true,
+  "late = reordered (except one sent last)": true,
+  "never-received = dropped (except undetectable final drops)": true,
+  "job totals balance": true
+ }
+}
